@@ -24,6 +24,7 @@ You need Python 3.9 or newer, and nothing else: no package to install, no accoun
 git clone https://github.com/Iliesseu28/machine-map
 cd machine-map
 python3 -m machinemap demo       # an invented server, to look around: http://localhost:8098
+python3 -m machinemap sizes      # measures the disk, one to several minutes
 python3 -m machinemap check      # what the page would show, compared with what your machine holds
 python3 -m machinemap icons      # the logos
 python3 -m machinemap install    # starts with the machine: http://localhost:8099

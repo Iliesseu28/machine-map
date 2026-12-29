@@ -39,6 +39,7 @@ jobs:
           sudo -H "$(which python)" -m machinemap install
           sleep 5
           curl -sf http://localhost:8099/health
+          sudo -H "$(which python)" -m machinemap sizes
           sudo -H "$(which python)" -m machinemap check
           sudo -H "$(which python)" -m machinemap uninstall
           sleep 3
