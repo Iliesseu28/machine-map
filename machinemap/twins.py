@@ -20,7 +20,10 @@ def edges(p, size):
 
 def whole(p, size):
     with open(p, "rb") as f:
-        return hashlib.file_digest(f, "sha256").digest()
+        h = hashlib.sha256()
+        while b := f.read(1 << 20):
+            h.update(b)
+        return h.digest()
 
 
 def find(files, workers=4, budget=60_000_000_000):

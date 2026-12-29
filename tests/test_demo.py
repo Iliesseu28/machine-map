@@ -75,10 +75,11 @@ class Files(unittest.TestCase):
         from machinemap import sizes
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "disk", "films"))
-            with open(os.path.join(d, "disk", "films", "a.mkv"), "wb") as h:
-                h.write(b"x" * 3_000_000)
+            for n in ("a.mkv", "copy.mkv"):
+                with open(os.path.join(d, "disk", "films", n), "wb") as h:
+                    h.write(b"x" * 60_000_000)
             r = sizes.measure({"nt": "windows", "posix": "macos" if sys.platform == "darwin" else "linux"}[os.name], [os.path.join(d, "disk")], [], os.path.join(d, "sizes.json"))
-            self.assertEqual(r["files"], 1)
+            self.assertEqual((r["files"], len(r["twins"])), (2, 1))
 
     def test_mark_of_windows_editors_and_mistakes(self):
         with tempfile.TemporaryDirectory() as d:

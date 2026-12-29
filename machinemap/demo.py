@@ -1,11 +1,13 @@
 """`machinemap demo`: an invented server, shown by the real program. Nothing of your machine is read, and everything written goes away with it.
 
 Every name, size and number below is made up. It is also the shortest example of what a system must answer (see systems/__init__.py)."""
+import contextlib
 import datetime
 import json
 import math
 import os
 import random
+import shutil
 import tempfile
 import threading
 import time
@@ -201,11 +203,20 @@ def fill(e, system):
             e.history.run(ident(THINGS[i]), a, z, int(THINGS[i][2] == "Check of the backup" and now - 4 * 86400 < a < now - 3 * 86400))
 
 
+@contextlib.contextmanager
+def folder_for_now():
+    d = tempfile.mkdtemp(prefix="machine-map-demo-")
+    try:
+        yield d
+    finally:
+        shutil.rmtree(d, ignore_errors=True)        # Windows may still hold the history for a moment
+
+
 def run(port, lang="en", offline=False):
     from .engine import Engine
     from .icons import gather
     from .server import serve
-    with tempfile.TemporaryDirectory(prefix="machine-map-demo-", ignore_cleanup_errors=True) as d:
+    with folder_for_now() as d:
         with open(os.path.join(d, "config.json"), "w", encoding="utf8") as f:
             json.dump({"name": "Demo", "lang": lang, "port": port, "demo": True, "disk_walk": False, "docker": False, "n8n": False, "databases": False}, f)
         c, system = cfg.load(d), System()
