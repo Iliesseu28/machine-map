@@ -79,7 +79,10 @@ class Files(unittest.TestCase):
                 with open(os.path.join(d, "disk", "films", n), "wb") as h:
                     h.write(b"x" * 60_000_000)
             r = sizes.measure({"nt": "windows", "posix": "macos" if sys.platform == "darwin" else "linux"}[os.name], [os.path.join(d, "disk")], [], os.path.join(d, "sizes.json"))
-            self.assertEqual((r["files"], len(r["twins"])), (2, 1))
+            self.assertEqual(r["files"], 2)
+            # asked directly: what lies in a temporary folder is "to have back", so it is not looked at for duplicates
+            films = [(60_000_000, os.path.join(d, "disk", "films", n)) for n in ("a.mkv", "copy.mkv")]
+            self.assertEqual([len(paths) for _, paths in sizes.same(films)[0]], [2])
 
     def test_mark_of_windows_editors_and_mistakes(self):
         with tempfile.TemporaryDirectory() as d:
