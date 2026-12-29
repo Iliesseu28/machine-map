@@ -86,7 +86,7 @@ def work(todo, dev, seconds):
                     continue
                 if windows:
                     size = 0 if a & CLOUD else W["real"](e.path, s.st_size) if a & ODD else s.st_size
-                    t = max(s.st_mtime, s.st_birthtime)             # a copied file keeps its old date: when it came here counts too
+                    t = max(s.st_mtime, getattr(s, "st_birthtime", s.st_ctime))     # a copied file keeps its old date: when it came here counts too
                 else:
                     size = s.st_blocks * 512
                     t = max(s.st_mtime, s.st_ctime)
