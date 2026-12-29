@@ -1,9 +1,9 @@
 # words | name | category | icon (Dashboard Icons, or lucide:name) | what it is for
 # The words are looked for in the name, the program and the image. The longest match wins. Add yours in <config>/catalog.txt, same format.
-brave | Brave | Browsers | brave | Web browser.
+brave, bravesoftware, braveupdate | Brave | Browsers | brave | Web browser.
 google chrome, chrome.exe, com.google.chrome, \chrome\, chrome.app | Chrome | Browsers | google-chrome | Web browser.
 firefox | Firefox | Browsers | firefox | Web browser.
-microsoft edge, \edge\, msedge | Edge | Browsers | microsoft-edge | Web browser of Windows.
+microsoft edge, microsoftedge, \edge\, msedge | Edge | Browsers | microsoft-edge | Web browser of Windows.
 edgewebview, edge webview | Web pages inside apps | System | microsoft-edge | Shows web pages inside other programs.
 safari | Safari | Browsers | safari | Web browser.
 arc.app, thebrowser | Arc | Browsers | arc | Web browser.
@@ -22,8 +22,8 @@ langfuse | Langfuse | AI | langfuse | Follows what AI calls cost and answer.
 openwhispr, open-whispr | OpenWhispr | AI | lucide:mic | Voice dictation.
 copilot | Copilot | AI | microsoft-copilot | AI assistant of Microsoft.
 cursor | Cursor | Development | cursor | Code editor with AI.
-visual studio code, vscode, microsoft vs code | VS Code | Development | visual-studio-code | Code editor.
-visual studio | Visual Studio | Development | visual-studio | Makes Windows programs.
+visual studio code, visualstudiocode, vscode, microsoft vs code | VS Code | Development | visual-studio-code | Code editor.
+visual studio | Visual Studio | Development | lucide:code | Makes Windows programs.
 xcode | Xcode | Development | xcode | Makes iPhone and Mac apps.
 android studio, androidstudio | Android Studio | Development | android-studio | Makes Android apps.
 android sdk, \android\, /android/ | Android tools | Development | android | Parts used to build Android apps.
@@ -92,7 +92,7 @@ rclone | Rclone | Files and sync | rclone | Copies files between services.
 restic | Restic | Files and sync | restic | Makes backup copies.
 borg | Borg | Files and sync | borg | Makes backup copies.
 7-zip, 7zip | 7-Zip | Utilities | 7zip | Opens zipped files.
-winrar | WinRAR | Utilities | winrar | Opens zipped files.
+winrar | WinRAR | Utilities | lucide:archive | Opens zipped files.
 tailscale | Tailscale | Network | tailscale | Private network between machines.
 wireguard | WireGuard | Network | wireguard | Private network.
 openvpn | OpenVPN | Network | openvpn | Private network.
@@ -158,7 +158,7 @@ obs studio, obs-studio, obsproject | OBS | Creation | obs-studio | Records the s
 gimp | GIMP | Creation | gimp | Edits photos.
 inkscape | Inkscape | Creation | inkscape | Draws.
 audacity | Audacity | Creation | audacity | Edits sound.
-ffmpeg | FFmpeg | Creation | ffmpeg | Converts videos.
+ffmpeg | FFmpeg | Creation | lucide:film | Converts videos.
 handbrake | HandBrake | Creation | handbrake | Converts videos.
 bambu studio, bambustudio, orcaslicer, prusaslicer, cura | 3D printing | Creation | lucide:boxes | Prepares 3D prints.
 unity | Unity | Creation | unity | Makes games.
@@ -175,7 +175,7 @@ roblox | Roblox | Games | roblox | Games.
 xbox, gamingservices, gamingapp, gameinput, gamebar | Xbox | Games | xbox | Games.
 nvidia, nvdisplay, geforce, physx | NVIDIA | Hardware | nvidia | Graphics card.
 amd, radeon | AMD | Hardware | amd | Processor and graphics card.
-intel, igfx, ighub, jhi_service, esrv | Intel | Hardware | intel | Processor and graphics card.
+intel, igfx, ighub, jhi_service, esrv | Intel | Hardware | lucide:cpu | Processor and graphics card.
 realtek, rtkaud | Realtek | Hardware | lucide:audio-lines | Sound card.
 hewlett, \hp\, hp , hpsvc, hpapp, hptouch, hpsys, hpdiag, hpnetwork, hpomen, hpcomm, ad2f1837 | HP | Hardware | hp | Programs of the computer maker.
 dell | Dell | Hardware | dell | Programs of the computer maker.

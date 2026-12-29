@@ -49,6 +49,7 @@ def report(e, as_json):
     r["cpu"] = {"machine %": e.machine["cpu"], "added up %": round(sum(v[1] for v in e.measures.values()), 1)}
     r["memory"] = {"used MB": e.machine["ram"], "added up MB": sum(v[0] for v in e.measures.values())}
     ok &= not r["silent sources"] and r["coverage"]["mem"] >= 97
+    ok &= r["coverage"]["disk"] is not None or e.c.get("disk_walk") is False
     r["complete"] = bool(ok)
     if as_json:
         print(json.dumps(r, ensure_ascii=False, indent=1))

@@ -20,7 +20,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover tests
       - name: The map of the machine that runs this test
-        run: python -m machinemap check --json
+        run: |
+          python -m machinemap sizes
+          python -m machinemap check --json
       - name: Installed for real, then removed (Windows and macOS)
         if: runner.os != 'Linux'
         shell: bash

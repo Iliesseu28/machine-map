@@ -6,9 +6,10 @@
     4. a safe default, by kind
 """
 import fnmatch
-import json
 import os
 import re
+
+from .config import parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = ("p", "b", "n", "r", "icon", "url", "admin", "backup")
@@ -33,7 +34,7 @@ class Catalog:
         for f in (os.path.join(HERE, "catalog.txt"), os.path.join(folder, "catalog.txt")):
             if not os.path.exists(f):
                 continue
-            with open(f, encoding="utf8") as h:
+            with open(f, encoding="utf-8-sig") as h:
                 for line in h:
                     x = [y.strip() for y in line.split("|")]
                     if len(x) == 5 and not line.startswith("#"):
@@ -41,10 +42,13 @@ class Catalog:
                         self.rows.append(dict(zip(("name", "cat", "icon", "role"), x[1:])))
                         self.words += [(w.strip().lower().replace("/", "\\") if "\\" in w or "/" in w else w.strip().lower(), k) for w in x[0].split(",") if w.strip()]
         self.words.sort(key=lambda x: (-len(x[0]), -x[1]))
+        self.names = {r["name"].lower(): k for k, r in enumerate(self.rows)}
         self.known = {}
 
     def find(self, text):
         text = (text or "").lower()
+        if text in self.names:
+            return self.rows[self.names[text]]
         if text not in self.known:
             alt, hit = text.replace("/", "\\"), None
             for w, k in self.words:
@@ -66,8 +70,11 @@ class Rules:
     A pattern (* and ?) is compared with the id, the technical name, the path, the name, the project, the image and the command of each item. For each field, the first rule that gives it wins.
     """
     def __init__(self, path):
-        self.path, self.at, self.list = path, 0, []
-        self.reload()
+        self.path, self.at, self.list, self.error = path, 0, [], ""
+        try:
+            self.reload()
+        except ValueError as e:         # the map starts all the same, and says it
+            self.error = str(e)
 
     def reload(self):
         at = os.path.getmtime(self.path) if os.path.exists(self.path) else 0
@@ -75,9 +82,10 @@ class Rules:
             return False
         self.at, rows = at, []
         if at:
-            with open(self.path, encoding="utf8") as f:
-                data = json.load(f)
-            for x in data.get("rules", data) if isinstance(data, dict) else data:
+            data = parse(self.path)
+            for k, x in enumerate(data.get("rules", data) if isinstance(data, dict) else data):
+                if not isinstance(x, dict) or not x.get("match"):
+                    raise ValueError(f"{self.path}: rule number {k + 1} has no \"match\"")
                 m = x["match"] if isinstance(x["match"], list) else [x["match"]]
                 rows.append((re.compile("|".join(fnmatch.translate(str(y).lower().replace("\\", "/")) for y in m)), x))
         self.list = rows
@@ -107,7 +115,7 @@ class Placer:
         t, g = self.t, x["g"]
         own, c = self.rules.find(x), self.catalog.find(x.get("look") or x["n"])
         host = items.get(x.get("app") or "") if ":" in (x.get("app") or "") else None
-        os_part = x.get("app") == "os"
+        os_part = x.get("app") == "os" or bool(x.get("store") and not c and str(x.get("tech")).lower().startswith(("microsoft.", "microsoftwindows.", "microsoftcorporationii.")))
         name = x["n"]
         owner = items.get(x.get("of") or "")
         if owner and owner is not x:        # a volume or a job of a database lives with its container
@@ -139,9 +147,10 @@ class Placer:
             p, b = t("My files"), t("Files")
         else:
             p, b = t("To sort"), t(OWN.get(g, "Services"))
-        role = x.get("r") or (t(c["role"]) if c and g in ("app", "container") else "")
+        role = x.get("r") or (t(c["role"]) if c and g in ("app", "container") else "") or (t("Part of {0}.", (self.place(host, items) or {}).get("n") or host["n"]) if host and host is not x else "")
+        role = role or (t("Data of {0}.", (self.place(owner, items) or {}).get("n") or owner["n"]) if owner and owner is not x else t("Part of {0}.", t(c["name"])) if c and not x.get("own") else "")
         icon = own.get("icon") or x.get("icon") or (c["icon"] if c else "")
-        r = {"id": x["id"], "p": own.get("p", p), "b": own.get("b", b), "n": own.get("n", t(nice(name) if g in ("container", "folder") else name)), "r": own.get("r", t(role) if role else ""), "g": g, "s": x["s"], "ic": icon, "ruled": "icon" in own, "known": bool(c or own or os_part or x.get("own"))}
+        r = {"id": x["id"], "p": own.get("p", p), "b": own.get("b", b), "n": own.get("n", name if x.get("store") else t(nice(name) if g in ("container", "folder") else name)), "r": own.get("r", t(role) if role else ""), "g": g, "s": x["s"], "ic": icon, "ruled": "icon" in own, "known": bool(os_part or role or own.get("r"))}
         if g == "app" and c and "n" not in own and x.get("store") is None and len(r["n"]) > 28:
             r["n"] = t(c["name"])
         return None if own.get("hide") else r | {k: own[k] for k in ("url", "admin", "backup") if k in own}

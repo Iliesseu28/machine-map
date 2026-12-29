@@ -59,7 +59,10 @@ def main():
     if a.command == "demo":
         from . import demo
         return demo.run(a.port or 8098, a.lang or "en", a.offline)
-    c, system, t = make(a)
+    try:
+        c, system, t = make(a)
+    except ValueError as e:
+        sys.exit(str(e))
     if a.command == "token":
         cfg.token(c)
         return print(os.path.join(c["dir"], "token"))
@@ -92,7 +95,7 @@ def main():
         keep = ("id", "g", "p", "b", "n", "r", "s", "say", "when", "last", "tech", "image", "url", "where", "known")
         rows = [{k: q[k] for k in keep if q.get(k) not in ("", None)} | ({"cmd": e.items[i]["cmd"]} if e.items[i].get("cmd") else {}) for i, q in e.pieces.items()]
         if a.command == "unknown":
-            rows = [x for x in rows if not x["known"] or not x.get("r") and x["g"] in ("task", "container", "program") and not e.items[x["id"]].get("app") == "os"]
+            rows = [x for x in rows if not x["known"]]
         return print(json.dumps(rows, ensure_ascii=False, indent=1))
     from .check import report
     time.sleep(2)

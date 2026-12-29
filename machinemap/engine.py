@@ -18,6 +18,10 @@ from .icons import Shelf
 from .place import Placer, squash
 
 HIDDEN = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+# folders at the root of a disk that belong to the system; any other one was made by the owner
+OS_ROOTS = set(("windows,program files,program files (x86),programdata,users,recovery,perflogs,msocache,intel,amd,nvidia,drivers,inetpub,onedrivetemp,$recycle.bin,system volume information,documents and settings" if os.name == "nt" else
+                "bin,boot,cdrom,dev,etc,lib,lib32,lib64,libx32,lost+found,proc,root,run,sbin,snap,sys,tmp,usr,var,home,opt,srv,mnt,media,applications,library,system,private,cores,volumes,network").split(","))
+OWNER_ROOTS = {"opt", "srv", "mnt", "media", "home"}     # the system made them, the owner fills them
 RESIDUE = {"sys:shared", "sys:kernel", "sys:os"}
 
 
@@ -34,6 +38,8 @@ class Engine:
         self.connectors = connectors.load(config, system, self.dir, self.fault)
         self.alerts, self.summary, self.sizes, self.inside_disk, self.extra_sizes, self.details = {"a": [], "top": []}, {"r": {}, "st": {}, "inside": {}, "grow": {}, "since": ""}, {}, {}, {}, {}
         self.minute, self.count, self.ready = [], {}, threading.Event()
+        if self.placer.rules.error:
+            self.fault("rules", ValueError(self.placer.rules.error))
         self.size_state = {"at": 0, "denied": 0, "asks": []}
 
     # ---- pages
@@ -148,7 +154,7 @@ class Engine:
                 i = "d:" + p
                 in_repo = near and near.startswith("d:") and r.get(near, {}).get("app") == "repo"
                 known = cat.find("\\" + base.lower() + "\\") if tag != "os" and base not in ("Windows",) else None
-                a = "repo" if in_repo else tag if tag in ("os", "files") else "" if known else "files" if n.startswith(home + os.sep) or n == home else r.get(near, {}).get("app", "") if near in r and r[near]["app"] in ("files",) else "os" if up in ("/", "") or n.count(os.sep) < 2 else r.get(near, {}).get("app", "files")
+                a = "repo" if in_repo else tag if tag in ("os", "files") else "" if known else "files" if n.startswith(home + os.sep) or n == home else "files" if near in r and (r[near]["app"] == "files" or up.lstrip("/") in OWNER_ROOTS) else ("os" if up == n or base.lower() in OS_ROOTS else "files") if up in ("/", "") or n.count(os.sep) < 2 else r.get(near, {}).get("app", "files")
                 r[i] = {"id": i, "n": base if len(base) > 1 else p, "app": a}
                 if in_repo:
                     r[i] |= {"p": self.t("My projects"), "b": r[near].get("b") or r[near]["n"]}
@@ -431,8 +437,9 @@ class Engine:
             if self.ready.is_set():
                 try:
                     if self.placer.rules.reload():
-                        self.publish()
                         self.sources.pop("rules", None)
+                        self.publish()
+                        self.push("sources", self.sources)
                 except Exception as e:
                     self.fault("rules", e)
                     self.push("sources", self.sources)

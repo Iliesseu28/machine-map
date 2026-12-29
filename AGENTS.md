@@ -16,7 +16,7 @@ Finished means: `check` says `COMPLETE`, the page opens, it starts with the mach
 
 ## Steps
 
-Use `python` on Windows, `python3` elsewhere. Python 3.9 or newer, no package to install. Run the commands from this folder. The program runs from here, so clone it where it can stay: `/opt/machine-map` on a server, the user's projects folder on a computer.
+Use `python` on Windows, `python3` elsewhere (and `curl.exe` instead of `curl` in PowerShell). Python 3.9 or newer, no package to install. Run the commands from this folder. The program runs from here, so clone it where it can stay: `/opt/machine-map` on a server, the user's projects folder on a computer.
 
 **On a Linux server, be root for every command** (or `sudo -H`), so that the settings land in root's home and the containers are visible. Without root it works, and shows only what the account may see.
 
@@ -28,7 +28,7 @@ Write `~/.machine-map/config.json` (create the folder). `lang` is `en` or `fr`: 
 {"name": "My server", "lang": "en"}
 ```
 
-Is port 8099 taken? Add `"port": 8100`. All the settings: [docs/SETTINGS.md](docs/SETTINGS.md).
+Is port 8099 taken? Add `"port": 8100`. All the settings: [docs/SETTINGS.md](docs/SETTINGS.md). Another folder for the settings: add `--dir FOLDER` to every command.
 
 ### 2. First proof
 
@@ -38,7 +38,7 @@ python3 -m machinemap check
 
 "NOT COMPLETE" comes with the reason:
 - `SILENT: docker: ... permission denied`: the account may not use Docker. On Linux, run as root.
-- `disk: not measured yet` is normal at this point.
+- `disk: not measured yet` is normal at this point: step 3 does it.
 - a `missing` name: run `scan` and look for it under another name. If it is really absent, it is a bug worth reporting.
 
 If it takes over a minute, Docker is probably adding up its sizes. Let it finish.
@@ -49,7 +49,7 @@ If it takes over a minute, Docker is probably adding up its sizes. Let it finish
 python3 -m machinemap sizes
 ```
 
-One to several minutes. Then it repeats once a day by itself. On macOS, protected folders (Documents, Photos...) are left out so that no permission window appears: tell the user, and offer `"protected_folders": true` if they want them counted.
+One to several minutes. Do it **before** naming things: it brings the folders, often a hundred new elements. Then it repeats once a day by itself. On macOS, protected folders (Documents, Photos...) are left out so that no permission window appears: tell the user, and offer `"protected_folders": true` if they want them counted.
 
 ### 4. Name what is unknown: the step that matters
 
@@ -58,7 +58,7 @@ python3 -m machinemap unknown       # JSON: what has no name or no explanation y
 python3 -m machinemap scan          # JSON: everything, and how it is placed today
 ```
 
-`scan` can be long: send it to a temporary file outside this repository, read it with a script, and delete it at the end.
+`unknown` lists what has no explanation. It cannot know that something is explained but badly placed: read the projects and names of `scan` too, at least once. `scan` can be long: send it to a temporary file outside this repository, read it with a script, and delete it at the end.
 
 For each unknown thing, look for the truth: open the script and read its first lines, look at the compose file, the README of the project, the unit file. Then write `~/.machine-map/rules.json`:
 
@@ -69,7 +69,8 @@ For each unknown thing, look for the truth: open the script and read its first l
 ]}
 ```
 
-- `match`: one pattern or several, with `*` and `?`, compared with the id, the technical name, the path, the name, the project, the image and the command.
+- `match`: one pattern or several, with `*` and `?`, compared with the id, the technical name, the path, the name, the project, the image and the command. The pattern must cover the whole text (put `*` at both ends to search inside). Capitals do not matter, and `/` also stands for `\`.
+- On Windows: `"d:c:/projects/shop"` (this folder only), `"*c:/projects/shop*"` (the folder and all that starts from it), `"t:/my task"` (a planned task).
 - `p` project, `b` block inside the project, `n` name, `r` one sentence: what it is for. Give only the fields you want to change.
 - **For each field, the first rule that gives it wins**: precise rules first, wide ones last.
 - `"hide": true` exists, and should almost never be used: the page promises to show everything.
@@ -80,6 +81,8 @@ How to name well:
 - `r` answers "what would I lose if it stopped?" in one short sentence, for someone who does not code.
 - On a personal computer, the apps are already sorted. Spend your time on the scripts, the planned tasks and the project folders.
 - A folder with old copies or an old version of a project goes with that project.
+- "The rest of X" is what a folder holds outside the parts already shown. Name it after what is really in it, or say so: "Loose files of X".
+- A rule without `r` places a thing, and leaves it in `unknown`.
 
 If the user is there, show them your list of projects before writing 200 rules: they often want two of them merged. The page reads `rules.json` again within seconds: no restart.
 

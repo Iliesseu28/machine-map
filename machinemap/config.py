@@ -16,14 +16,22 @@ def folder(path=None):
     return os.path.abspath(os.path.expanduser(path or os.environ.get("MACHINE_MAP_DIR") or "~/.machine-map"))
 
 
+def parse(path):
+    """A JSON file written by a person: the invisible mark some Windows editors put first is accepted, and a mistake is told with its place."""
+    with open(path, encoding="utf-8-sig") as f:
+        try:
+            return json.load(f)
+        except ValueError as e:
+            raise ValueError(f"{path} is not valid JSON: {e}") from None
+
+
 def load(path=None):
     d = folder(path)
     os.makedirs(os.path.join(d, "icons"), exist_ok=True)
     c = dict(DEFAULTS)
     f = os.path.join(d, "config.json")
     if os.path.exists(f):
-        with open(f, encoding="utf8") as h:
-            c |= json.load(h)
+        c |= parse(f)
     c["dir"] = d
     c["name"] = c["name"] or platform.node().split(".")[0] or "This machine"
     return c
@@ -31,8 +39,7 @@ def load(path=None):
 
 def read(c, name, default):
     try:
-        with open(os.path.join(c["dir"], name), encoding="utf8") as f:
-            return json.load(f)
+        return parse(os.path.join(c["dir"], name))
     except FileNotFoundError:
         return default
 

@@ -169,37 +169,52 @@ def app_folder(path):
     return "\\".join(p[:j])
 
 
+def store_name(name, path):
+    """'Microsoft.WindowsCalculator' -> 'Windows Calculator'. Numbers, 'Main' or 'Stable' at the end name nothing, and some system apps only have a number: their folder says more."""
+    if re.fullmatch(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f-]{20,}", name):
+        name = os.path.basename(path).rsplit("_", 1)[0] or name
+    x = name.split(".")
+    while len(x) > 1 and (len(x[-1]) < 3 or re.fullmatch(r"[\d_]+|main|stable|source|app|desktop|client|core|cbs|x64|x86", x[-1], re.I)):
+        x.pop()
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", x[-1])
+
+
 def squash(name):
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
 def schedule(triggers):
-    """Windows triggers -> five cron fields, '@login', '@reboot', '@every n' or ''."""
-    for g in triggers:
-        t, i = g.get("t"), g.get("i") or ""
-        if g.get("e") is False:
-            continue
-        if i:
-            m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", i)
-            if m:
-                d, h, mi, s = (int(x or 0) for x in m.groups())
-                n = d * 86400 + h * 3600 + mi * 60 + s
-                if n:
-                    return f"@every {n}"
-        m = re.search(r"T(\d\d):(\d\d)", g.get("s") or "")
-        hm = f"{int(m[2])} {int(m[1])}" if m else "0 0"
-        if t == 2:
-            return f"{hm} * * *" if (g.get("dd") or 1) == 1 else f"@every {g['dd'] * 86400}"
-        if t == 3:
-            days = [str(k) for k in range(7) if (g.get("dw") or 0) >> k & 1]
-            return f"{hm} * * {'*' if len(days) in (0, 7) else ','.join(days)}"
-        if t in (4, 5):
-            days = [str(k + 1) for k in range(31) if (g.get("dm") or 0) >> k & 1]
-            return f"{hm} {days[0] if days else 1} * *"
-        if t == 9:
-            return "@login"
-        if t == 8:
-            return "@reboot"
+    """Windows triggers -> five cron fields, '@login', '@reboot', '@every n' or ''. With several triggers, the one that runs the most often."""
+    def pace(x):
+        return int(x[7:]) if x.startswith("@every") else 1e9 if x[:1] in ("@", "") else 86400 if x.endswith("* * *") else 7 * 86400 if x.split()[2] == "*" else 30 * 86400
+    return min((x for x in (one(g) for g in triggers) if x), key=pace, default="")
+
+
+def one(g):
+    t, i = g.get("t"), g.get("i") or ""
+    if g.get("e") is False:
+        return ""
+    if i:
+        m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", i)
+        if m:
+            d, h, mi, s = (int(x or 0) for x in m.groups())
+            n = d * 86400 + h * 3600 + mi * 60 + s
+            if n:
+                return f"@every {n}"
+    m = re.search(r"T(\d\d):(\d\d)", g.get("s") or "")
+    hm = f"{int(m[2])} {int(m[1])}" if m else "0 0"
+    if t == 2:
+        return f"{hm} * * *" if (g.get("dd") or 1) == 1 else f"@every {g['dd'] * 86400}"
+    if t == 3:
+        days = [str(k) for k in range(7) if (g.get("dw") or 0) >> k & 1]
+        return f"{hm} * * {'*' if len(days) in (0, 7) else ','.join(days)}"
+    if t in (4, 5):
+        days = [str(k + 1) for k in range(31) if (g.get("dm") or 0) >> k & 1]
+        return f"{hm} {days[0] if days else 1} * *"
+    if t == 9:
+        return "@login"
+    if t == 8:
+        return "@reboot"
     return ""
 
 
@@ -375,10 +390,11 @@ class System:
                 if not name or v.get("SystemComponent") == 1 or v.get("ParentKeyName") or re.search(r"^(Update for|Security Update|KB\d)|Update \(KB", name):
                     continue
                 d = str(v.get("InstallLocation") or "").strip('" \\')
-                if not d or len(d) < 5:
+                web = "--uninstall-app-id" in str(v.get("UninstallString") or "")       # a site installed as an app: it has no folder of its own
+                if not web and len(d) < 5:
                     m = re.match(r'"?([A-Za-z]:\\[^"]*?\.(?:exe|ico))', str(v.get("DisplayIcon") or "") or "")
                     d = app_folder(m[1]) if m and WINDIR not in m[1].lower() and "package cache" not in m[1].lower() else ""
-                r[name] = {"dir": d, "mb": round((v.get("EstimatedSize") or 0) / 1000), "by": str(v.get("Publisher") or ""), "icon": str(v.get("DisplayIcon") or "")}
+                r[name] = {"dir": d, "mb": round((v.get("EstimatedSize") or 0) / 1000), "by": str(v.get("Publisher") or ""), "icon": str(v.get("DisplayIcon") or ""), "web": web, "gone": bool(re.match(r"[A-Za-z]:\\", d)) and not os.path.exists(d)}
         return r
 
     def startup(self):
@@ -410,12 +426,12 @@ class System:
             i = "a:" + (low or name.lower())
             if low and not low.startswith(WINDIR[:-1]) and low.count("\\") > 1:
                 dirs[low] = i
-            items[i] = {"id": i, "g": "app", "n": re.sub(r"\s*(\(?(current user|x64|x86|64-bit|32-bit|64 bit|user|machine-wide|fr|en-us|fr-fr)[^)]*\)?|v?\d+(\.\d+)+.*)$", "", re.sub(r" - \w\w-\w\w$", "", name), flags=re.I).strip(" -") or name, "s": "off", "tech": name, "path": x["dir"], "by": x["by"], "mb": x["mb"], "look": name, "icon_from": x["icon"]}
+            items[i] = {"id": i, "g": "app", "n": re.sub(r"\s*(\(?(current user|x64|x86|64-bit|32-bit|64 bit|user|machine-wide|fr|en-us|fr-fr)[^)]*\)?|v?\d+(\.\d+)+.*)$", "", re.sub(r" - \w\w-\w\w$", "", name), flags=re.I).strip(" -") or name, "s": "off", "tech": name, "path": x["dir"], "by": x["by"], "mb": x["mb"], "look": name, "icon_from": x["icon"], "r": "A web site installed as an app." if x["web"] else "Its folder is gone, probably a leftover." if x["gone"] else ""}
         for x in d.get("ax") or []:
             p = x.get("p") or ""
             i = "a:" + re.sub(r"_[\d.]+_.*$", "", p.lower()) if p else "a:" + x["n"].lower()
             system = x.get("s") == "System" or p.lower().startswith(WINDIR)
-            items.setdefault(i, {"id": i, "g": "app", "n": re.sub(r"(?<=[a-z])(?=[A-Z])", " ", x["n"].split(".")[-1]), "s": "off", "tech": x["n"], "path": p, "look": x["n"].replace(".", " "), "app": "os" if system else "", "store": True})
+            items.setdefault(i, {"id": i, "g": "app", "n": store_name(x["n"], p), "s": "off", "tech": x["n"], "path": p, "look": x["n"].replace(".", " "), "app": "os" if system else "", "store": True})
             if p and not system:
                 dirs[p.lower()] = i
         self.dirs = dirs
@@ -450,7 +466,8 @@ class System:
         for name, cmd in self.startup():
             exe = (re.match(r'"([^"]+)"|(.+?\.(?:exe|vbs|bat|cmd|ps1|lnk))', cmd, re.I) or [cmd])[0].strip('"')
             i = "t:startup:" + name.lower()
-            items[i] = {"id": i, "g": "task", "n": name, "tech": cmd[:200], "path": exe, "s": "on", "cron": "@login", "look": f"{name} {exe}", "app": self.app_id(exe) if exe.lower().endswith(".exe") and not exe.lower().startswith(WINDIR) else "", "own": not exe.lower().endswith(".exe")}
+            gone = bool(re.match(r"[A-Za-z]:\\", exe)) and not os.path.exists(exe)
+            items[i] = {"id": i, "g": "task", "n": name, "tech": cmd[:200], "path": exe, "s": "off" if gone else "on", "say": "its program is gone, probably a leftover" if gone else "", "cron": "@login", "look": f"{name} {exe}", "app": self.app_id(exe) if exe.lower().endswith(".exe") and not exe.lower().startswith(WINDIR) else "", "own": not exe.lower().endswith(".exe")}
         items.update(self.wsl())
         items["sys:os"] = {"id": "sys:os", "g": "system", "n": "Windows", "s": "on", "app": "os", "look": "windows", "tech": "C:\\Windows"}
         items["sys:shared"] = {"id": "sys:shared", "g": "system", "n": "Drivers and shared memory", "s": "on", "app": "os"}

@@ -11,6 +11,7 @@ from machinemap import config as cfg
 from machinemap import demo
 from machinemap.engine import Engine
 from machinemap.i18n import Translator
+from machinemap.place import Rules
 
 
 class Demo(unittest.TestCase):
@@ -61,6 +62,43 @@ class Demo(unittest.TestCase):
         self.e.history.add(now // 60 * 60, {"*": (1, 1, 0, 0)}, 10, 100, 70, {"Shop": (1, 1)})
         for q in (("state", {}), ("night", {"n": "0"}), ("replay", {}), ("replay", {"day": time.strftime("%Y-%m-%d")}), ("disk", {}), ("run", {"key": "t:Night backup"}), ("inside", {"id": "c:Immich"})):
             json.dumps(self.e.ask(*q))
+
+    def test_a_rule_without_explanation_hides_nothing(self):
+        n = self.e.coverage()["unknown"]
+        self.e.placer.rules.list = []
+        self.e.publish()
+        self.assertGreaterEqual(self.e.coverage()["unknown"], n - 1)
+
+
+class Files(unittest.TestCase):
+    def test_mark_of_windows_editors_and_mistakes(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "config.json")
+            with open(f, "w", encoding="utf-8-sig") as h:
+                h.write('{"name": "Ok"}')
+            self.assertEqual(cfg.load(d)["name"], "Ok")
+            with open(f, "w", encoding="utf8") as h:
+                h.write('{"name": }')
+            with self.assertRaisesRegex(ValueError, "config.json is not valid JSON"):
+                cfg.load(d)
+            for text in ("[{]", '[{"n": "no match"}]'):
+                with open(os.path.join(d, "rules.json"), "w", encoding="utf8") as h:
+                    h.write(text)
+                self.assertIn("rules.json", Rules(os.path.join(d, "rules.json")).error)
+
+
+@unittest.skipUnless(os.name == "nt", "Windows only")
+class Windows(unittest.TestCase):
+    def test_several_triggers(self):
+        from machinemap.systems.windows import schedule
+        self.assertEqual(schedule([{"t": 9}, {"t": 1, "i": "PT1H", "s": "2026-01-01T08:00:00"}]), "@every 3600")
+        self.assertEqual(schedule([{"t": 9}, {"t": 2, "s": "2026-01-01T08:05:00"}, {"t": 1, "i": "PT5M", "e": False}]), "5 8 * * *")
+        self.assertEqual(schedule([]), "")
+
+    def test_store_names(self):
+        from machinemap.systems.windows import store_name
+        self.assertEqual(store_name("Microsoft.WinAppRuntime.Main.1.8", ""), "Win App Runtime")
+        self.assertEqual(store_name("1527c705-839a-4832-9118-54d4Bd6a0c89", "C:\\Windows\\SystemApps\\Microsoft.Windows.FilePicker_cw5n1h2txyewy"), "File Picker")
 
 
 if __name__ == "__main__":
