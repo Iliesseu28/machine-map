@@ -39,7 +39,9 @@ def sizes(c, system):
             if x["dir"]:
                 system.dirs[x["dir"]] = "a:" + x["dir"].lower()
     roots = [d["path"] for d in system.drives() if d["main"] or d.get("file")] + c.get("walk", [])
-    roots += ["/System/Volumes/Data"] if system.kind == "macos" else []
+    if system.kind == "macos":
+        roots += ["/System/Volumes/Data"]
+        skip += system.twice()
     z.background()
     return z.measure(system.kind, roots, list(system.places()), os.path.join(c["dir"], "sizes.json"), c.get("protected_folders", False), [*skip, *c.get("skip", [])])
 

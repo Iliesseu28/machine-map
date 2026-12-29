@@ -307,6 +307,24 @@ class System:
             self.counts[i] = (n, now)
         return r
 
+    def twice(self):
+        """macOS shows the same folders at two places: /Users is also /System/Volumes/Data/Users. When the walk of / goes through these doors ("firmlinks"), the second place is left out."""
+        data = "/System/Volumes/Data"
+        try:
+            with open("/usr/share/firmlinks", encoding="utf8") as f:
+                doors = [x.rstrip("\n").split("\t") for x in f if "\t" in x]
+        except OSError:
+            doors = [["/" + x, x] for x in ("Applications", "Library", "Users", "Volumes", "cores", "opt", "private", "usr/local")]
+        r, root = [], os.stat("/").st_dev
+        for here, there in doors:
+            try:
+                a, b = os.stat(here), os.stat(f"{data}/{there}")
+            except OSError:
+                continue
+            if a.st_dev == root and a.st_ino == b.st_ino:
+                r.append(f"{data}/{there}")
+        return r
+
     def places(self):
         r = {f: "os" for f in ("/System", "/usr", "/private", "/Library", "/private/var/vm", "/System/Volumes/Preboot", "/cores")}
         for f in ("Developer", "Projects", "Movies", "Library/Developer", "Library/Caches", "Library/Application Support", ".cache", ".docker", ".ollama", ".npm", ".gradle", "go"):

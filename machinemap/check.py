@@ -48,6 +48,10 @@ def report(e, as_json):
         r["counts"].append({"what": what, "on the machine": len(real), "on the page": len(real) - len(miss), "missing": miss[:20]})
     r["cpu"] = {"machine %": e.machine["cpu"], "added up %": round(sum(v[1] for v in e.measures.values()), 1)}
     r["memory"] = {"used MB": e.machine["ram"], "added up MB": sum(v[0] for v in e.measures.values())}
+    held, used = round(sum(e.summary["st"].values()) / 1000), round(sum(d["used"] for d in e.system.drives() if not d.get("file")) / 1e9)
+    r["disk"] = {"used GB": used, "added up GB": held}
+    twice = held > used * 1.25 + 5         # a little more is normal: copies that share their place, compressed volumes
+    ok &= not twice
     ok &= not r["silent sources"] and r["coverage"]["mem"] >= 97
     ok &= r["coverage"]["disk"] is not None or e.c.get("disk_walk") is False
     r["complete"] = bool(ok)
@@ -60,6 +64,8 @@ def report(e, as_json):
             print(f"  {x['what']}: {x['on the page']} shown out of {x['on the machine']}" + (f", missing: {', '.join(x['missing'])}" if x["missing"] else ""))
         print(f"  memory: {c['mem']} % of what is used is on the page ({c['named']} % under the name of a program, the rest is the system)")
         print(f"  disk: {'not measured yet, run: machinemap sizes' if c['disk'] is None else str(c['disk']) + ' % of what is used is explained'}" + (f", {c['asks']} protected folders left alone" if c["asks"] else ""))
+        if twice:
+            print(f"  disk: {held} GB on the page for {used} GB used, something is counted twice")
         print(f"  {c['total']} things, {c['asleep']} off or closed, {c['unknown']} without explanation (machinemap unknown)")
         for k, v in r["silent sources"].items():
             print(f"  SILENT: {k}: {v}")
