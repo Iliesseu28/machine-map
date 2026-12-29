@@ -1,0 +1,7 @@
+{"rules": [
+ {"match": "*backup-photos.sh*", "p": "Photos", "b": "Backup", "n": "Night copy of the photos", "r": "Copies the photos to the other disk.", "icon": "lucide:archive"},
+ {"match": ["c:shop/db", "vol:shop_db"], "b": "Database", "r": "Customers, products and orders.", "backup": "Every night, on the other server"},
+ {"match": "c:shop/web", "b": "Website", "n": "Shop website", "r": "The pages customers see.", "url": "https://shop.example.com"},
+ {"match": ["c:shop/*", "vol:shop_*", "/srv/shop*"], "p": "Shop"},
+ {"match": "*/old-blog*", "p": "Blog", "b": "Old blog", "r": "Replaced by the new one, kept just in case."}
+]}

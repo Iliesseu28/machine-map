@@ -1,0 +1,67 @@
+"""The invented server goes through the real engine: a cheap test of the whole chain."""
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from machinemap import config as cfg
+from machinemap import demo
+from machinemap.engine import Engine
+from machinemap.i18n import Translator
+
+
+class Demo(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        with open(os.path.join(self.tmp.name, "config.json"), "w", encoding="utf8") as f:
+            json.dump({"docker": False, "n8n": False, "databases": False, "disk_walk": False, "jobs": {"file": os.path.join(self.tmp.name, "jobs.txt")}}, f)
+        os.makedirs(os.path.join(self.tmp.name, "connectors"))
+        with open(os.path.join(self.tmp.name, "jobs.txt"), "w", encoding="utf8") as f:
+            f.write("Copy of the accounts | 0 3 * * * | 2026-01-31T03:00:00Z | failed\n")
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(here, "examples", "connectors", "example.py"), encoding="utf8") as f, open(os.path.join(self.tmp.name, "connectors", "jobs.py"), "w", encoding="utf8") as g:
+            g.write(f.read())
+        self.system = demo.System()
+        with open(os.path.join(self.tmp.name, "sizes.json"), "w", encoding="utf8") as f:
+            json.dump(demo.sizes(self.system), f)
+        with open(os.path.join(self.tmp.name, "rules.json"), "w", encoding="utf8") as f:
+            json.dump({"rules": [{"match": "c:grafana", "n": "Curves"}, {"match": "c:*", "n": "Too late", "r": "x"}, {"match": "s:printing", "hide": True}]}, f)
+        self.e = Engine(cfg.load(self.tmp.name), self.system, Translator("en"))
+        self.e.measure()
+        self.e.inventory()
+        self.e.summarise()
+
+    def tearDown(self):
+        self.e.history.close()
+        self.tmp.cleanup()
+
+    def test_nothing_is_lost(self):
+        self.assertEqual({k: v for k, v in self.e.sources.items() if not v["ok"]}, {})
+        c = self.e.coverage()
+        self.assertGreater(c["total"], 45)
+        self.assertGreaterEqual(c["mem"], 99)
+        self.assertGreaterEqual(c["disk"], 97)
+
+    def test_first_rule_wins(self):
+        self.assertEqual(self.e.pieces["c:Grafana"]["n"], "Curves")
+        self.assertEqual(self.e.pieces["c:Grafana"]["r"], "x")
+        self.assertNotIn("s:Printing", self.e.pieces)
+
+    def test_example_connector(self):
+        q = self.e.pieces["t:jobs:Copy of the accounts"]
+        self.assertEqual((q["s"], q["p"], q["when"]), ("ko", "Automations", "every day at 3:00"))
+        self.assertEqual(self.e.connectors["jobs"].runs()[0][3], 1)
+        self.assertEqual(self.e.connectors["jobs"].runs(), [])
+
+    def test_questions_of_the_page(self):
+        now = time.time()
+        self.e.history.add(now // 60 * 60, {"*": (1, 1, 0, 0)}, 10, 100, 70, {"Shop": (1, 1)})
+        for q in (("state", {}), ("night", {"n": "0"}), ("replay", {}), ("replay", {"day": time.strftime("%Y-%m-%d")}), ("disk", {}), ("run", {"key": "t:Night backup"}), ("inside", {"id": "c:Immich"})):
+            json.dumps(self.e.ask(*q))
+
+
+if __name__ == "__main__":
+    unittest.main()

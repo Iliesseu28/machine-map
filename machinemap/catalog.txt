@@ -1,0 +1,241 @@
+# words | name | category | icon (Dashboard Icons, or lucide:name) | what it is for
+# The words are looked for in the name, the program and the image. The longest match wins. Add yours in <config>/catalog.txt, same format.
+brave | Brave | Browsers | brave | Web browser.
+google chrome, chrome.exe, com.google.chrome, \chrome\, chrome.app | Chrome | Browsers | google-chrome | Web browser.
+firefox | Firefox | Browsers | firefox | Web browser.
+microsoft edge, \edge\, msedge | Edge | Browsers | microsoft-edge | Web browser of Windows.
+edgewebview, edge webview | Web pages inside apps | System | microsoft-edge | Shows web pages inside other programs.
+safari | Safari | Browsers | safari | Web browser.
+arc.app, thebrowser | Arc | Browsers | arc | Web browser.
+opera | Opera | Browsers | opera | Web browser.
+vivaldi | Vivaldi | Browsers | vivaldi | Web browser.
+tor browser | Tor Browser | Browsers | tor | Private web browser.
+anthropicpbc.claude, claude.app, claude, claudefordesktop | Claude | AI | claude-ai | AI assistant.
+chatgpt, openai.chat, codex | ChatGPT | AI | openai | AI assistant.
+ollama | Ollama | AI | ollama | Runs AI models on this machine.
+lm studio, lmstudio | LM Studio | AI | lmstudio | Runs AI models on this machine.
+open-webui, openwebui | Open WebUI | AI | open-webui | Chat page for AI models.
+openclaw | OpenClaw | AI | openclaw | AI agents.
+llama.cpp, llama-server | llama.cpp | AI | lucide:brain | Runs AI models on this machine.
+comfyui | ComfyUI | AI | comfy-ui | Makes images with AI.
+langfuse | Langfuse | AI | langfuse | Follows what AI calls cost and answer.
+openwhispr, open-whispr | OpenWhispr | AI | lucide:mic | Voice dictation.
+copilot | Copilot | AI | microsoft-copilot | AI assistant of Microsoft.
+cursor | Cursor | Development | cursor | Code editor with AI.
+visual studio code, vscode, microsoft vs code | VS Code | Development | visual-studio-code | Code editor.
+visual studio | Visual Studio | Development | visual-studio | Makes Windows programs.
+xcode | Xcode | Development | xcode | Makes iPhone and Mac apps.
+android studio, androidstudio | Android Studio | Development | android-studio | Makes Android apps.
+android sdk, \android\, /android/ | Android tools | Development | android | Parts used to build Android apps.
+jetbrains, intellij, pycharm, webstorm | JetBrains | Development | jetbrains | Code editors.
+docker desktop, docker.app, docker, containerd, docker.socket | Docker | Containers | docker | Runs programs in separate boxes (containers).
+podman | Podman | Containers | podman | Runs programs in separate boxes (containers).
+orbstack | OrbStack | Containers | orbstack | Runs containers and Linux on a Mac.
+portainer | Portainer | Containers | portainer | Manages containers.
+coolify | Coolify | Containers | coolify | Puts sites and apps online.
+dokploy | Dokploy | Containers | dokploy | Puts sites and apps online.
+kubernetes, k3s, kubelet | Kubernetes | Containers | kubernetes | Spreads containers over several machines.
+watchtower | Watchtower | Containers | watchtower | Updates containers.
+wsl, windows subsystem for linux | Linux on Windows | Containers | linux | Runs Linux inside Windows.
+git for windows, \git\, gitforwindows, git version | Git | Development | git | Keeps every version of the code.
+github desktop, githubdesktop, github cli, gh.exe | GitHub | Development | github | Stores code online.
+actions-runner, actions.runner, github-runner | GitHub test runner | Development | github | Runs the tests of code.
+gitlab-runner, gitlab | GitLab | Development | gitlab | Stores code online.
+gitea, forgejo | Gitea | Development | gitea | Stores code.
+node.js, nodejs, \nodejs\, fnm, nvm | Node.js | Development | nodejs | Runs JavaScript programs.
+deno | Deno | Development | deno | Runs JavaScript programs.
+bun.exe, /bun | Bun | Development | bun | Runs JavaScript programs.
+python, anaconda, miniconda, pythonsoftwarefoundation | Python | Development | python | Runs Python programs.
+java, jdk, temurin, zulu, openjdk | Java | Development | java | Runs Java programs.
+flutter | Flutter | Development | flutter | Makes mobile apps.
+golang, go programming | Go | Development | go | Programming language.
+rust, cargo, rustup | Rust | Development | rust | Programming language.
+.net, dotnet, windowsdesktop runtime, asp.net | .NET | Development | dotnet | Part that many Windows programs need.
+visual c++, vcredist, vc_redist | Visual C++ | System | microsoft-windows | Part that many Windows programs need.
+postman | Postman | Development | postman | Tests connections between programs.
+homebrew | Homebrew | Development | homebrew | Installs command line tools.
+windows terminal, windowsterminal, iterm, warp.app, ghostty, terminal.app | Terminal | Development | lucide:terminal | Types commands.
+sublime | Sublime Text | Development | sublime-text | Text editor.
+notepad++, notepad-plus-plus | Notepad++ | Development | notepad-plus-plus | Text editor.
+gcloud, google cloud sdk | Google Cloud | Development | google-cloud-platform | Drives Google servers.
+aws, amazon cli | AWS | Development | aws | Drives Amazon servers.
+postgresql, postgres, supabase/postgres, timescale, pgvector | PostgreSQL | Databases | postgresql | Database.
+supabase | Supabase | Databases | supabase | Database and accounts of an app.
+mysql | MySQL | Databases | mysql | Database.
+mariadb | MariaDB | Databases | mariadb | Database.
+mongodb, mongo | MongoDB | Databases | mongodb | Database.
+redis | Redis | Databases | redis | Very fast short-term memory.
+valkey | Valkey | Databases | valkey | Very fast short-term memory.
+memcached | Memcached | Databases | lucide:database | Very fast short-term memory.
+clickhouse | ClickHouse | Databases | clickhouse | Database for statistics.
+minio | MinIO | Databases | minio | Stores files.
+dbeaver | DBeaver | Databases | dbeaver | Opens databases.
+elasticsearch, opensearch | Elasticsearch | Databases | elasticsearch | Search engine.
+meilisearch | Meilisearch | Databases | meilisearch | Search engine.
+qdrant | Qdrant | Databases | qdrant | Memory for AI.
+postgrest | PostgREST | Databases | postgresql | Opens a database to apps.
+gotrue | Accounts | Databases | supabase | Signs people in.
+nginx | Nginx | Web | nginx | Serves web pages.
+caddy | Caddy | Web | caddy | Serves web pages.
+traefik | Traefik | Web | traefik | Sends each visitor to the right site.
+apache2, httpd, apache | Apache | Web | apache | Serves web pages.
+kong | Kong | Web | kong | Sends each request to the right program.
+wordpress | WordPress | Web | wordpress | Website.
+nextcloud | Nextcloud | Files and sync | nextcloud | Files online.
+immich | Immich | Files and sync | immich | Photos.
+syncthing, synctrayzor | Syncthing | Files and sync | syncthing | Keeps the same files on several machines.
+dropbox | Dropbox | Files and sync | dropbox | Files online.
+onedrive | OneDrive | Files and sync | microsoft-onedrive | Files online.
+google drive, drivefs, googledrive | Google Drive | Files and sync | google-drive | Files online.
+icloud | iCloud | Files and sync | icloud | Files online.
+rclone | Rclone | Files and sync | rclone | Copies files between services.
+restic | Restic | Files and sync | restic | Makes backup copies.
+borg | Borg | Files and sync | borg | Makes backup copies.
+7-zip, 7zip | 7-Zip | Utilities | 7zip | Opens zipped files.
+winrar | WinRAR | Utilities | winrar | Opens zipped files.
+tailscale | Tailscale | Network | tailscale | Private network between machines.
+wireguard | WireGuard | Network | wireguard | Private network.
+openvpn | OpenVPN | Network | openvpn | Private network.
+nordvpn | NordVPN | Network | nordvpn | Hides the internet address.
+protonvpn, proton vpn | Proton VPN | Network | proton-vpn | Hides the internet address.
+cloudflared, cloudflare warp | Cloudflare | Network | cloudflare | Safe tunnel to the internet.
+zerotier | ZeroTier | Network | zerotier | Private network between machines.
+openssh, sshd, ssh.service, ssh-agent | SSH | Network | lucide:terminal | Remote access by command line.
+fail2ban | Fail2ban | Security | fail2ban | Blocks intruders.
+crowdsec | CrowdSec | Security | crowdsec | Blocks intruders.
+ufw, firewalld | Firewall | Security | lucide:shield-check | Chooses who may connect.
+pi-hole, pihole | Pi-hole | Network | pi-hole | Blocks ads.
+adguard | AdGuard | Network | adguard-home | Blocks ads.
+teamviewer | TeamViewer | Network | teamviewer | Remote control.
+anydesk | AnyDesk | Network | anydesk | Remote control.
+rustdesk | RustDesk | Network | rustdesk | Remote control.
+parsec | Parsec | Network | parsec | Remote control.
+windows defender, windefend, defender, mpssvc, wdnissvc, securityhealth | Windows Security | Security | microsoft-defender | Antivirus of Windows.
+malwarebytes | Malwarebytes | Security | malwarebytes | Antivirus.
+norton | Norton | Security | norton | Antivirus.
+mcafee | McAfee | Security | mcafee | Antivirus.
+avast | Avast | Security | avast | Antivirus.
+bitwarden | Bitwarden | Security | bitwarden | Passwords.
+vaultwarden | Vaultwarden | Security | vaultwarden | Passwords.
+1password | 1Password | Security | 1password | Passwords.
+keepass | KeePass | Security | keepass | Passwords.
+discord | Discord | Communication | discord | Talk and chat.
+slack | Slack | Communication | slack | Team chat.
+whatsapp | WhatsApp | Communication | whatsapp | Messages.
+telegram | Telegram | Communication | telegram | Messages.
+signal | Signal | Communication | signal | Messages.
+microsoft teams, msteams, ms-teams | Teams | Communication | microsoft-teams | Meetings.
+zoom | Zoom | Communication | zoom | Meetings.
+skype | Skype | Communication | skype | Calls.
+thunderbird | Thunderbird | Communication | thunderbird | Mail.
+outlook | Outlook | Communication | microsoft-outlook | Mail.
+beeper | Beeper | Communication | beeper | Messages.
+microsoft office, microsoft 365, office16, microsoft.office, clicktorun | Office | Office | microsoft-office | Word, Excel, PowerPoint.
+microsoft word | Word | Office | microsoft-word | Documents.
+microsoft excel | Excel | Office | microsoft-excel | Tables.
+microsoft powerpoint | PowerPoint | Office | microsoft-powerpoint | Slides.
+libreoffice | LibreOffice | Office | libreoffice | Documents.
+notion | Notion | Office | notion | Notes.
+obsidian | Obsidian | Office | obsidian | Notes.
+onenote | OneNote | Office | microsoft-onenote | Notes.
+acrobat, adobe reader | Acrobat | Office | adobe-acrobat | Reads PDF files.
+pages.app, numbers.app, keynote | iWork | Office | lucide:file-text | Documents.
+raycast | Raycast | Utilities | raycast | Opens anything fast.
+powertoys | PowerToys | Utilities | microsoft-powertoys | Small tools for Windows.
+everything | Everything | Utilities | lucide:search | Finds files.
+adobe creative cloud, creative cloud | Creative Cloud | Creation | adobe-creative-cloud | Installs Adobe programs.
+photoshop | Photoshop | Creation | adobe-photoshop | Edits photos.
+premiere | Premiere | Creation | adobe-premiere-pro | Edits videos.
+after effects | After Effects | Creation | adobe-after-effects | Makes animations.
+illustrator | Illustrator | Creation | adobe-illustrator | Draws.
+lightroom | Lightroom | Creation | adobe-lightroom | Sorts photos.
+figma | Figma | Creation | figma | Designs screens.
+canva | Canva | Creation | canva | Makes visuals.
+blender | Blender | Creation | blender | 3D.
+davinci | DaVinci Resolve | Creation | davinci-resolve | Edits videos.
+capcut | CapCut | Creation | capcut | Edits videos.
+obs studio, obs-studio, obsproject | OBS | Creation | obs-studio | Records the screen.
+gimp | GIMP | Creation | gimp | Edits photos.
+inkscape | Inkscape | Creation | inkscape | Draws.
+audacity | Audacity | Creation | audacity | Edits sound.
+ffmpeg | FFmpeg | Creation | ffmpeg | Converts videos.
+handbrake | HandBrake | Creation | handbrake | Converts videos.
+bambu studio, bambustudio, orcaslicer, prusaslicer, cura | 3D printing | Creation | lucide:boxes | Prepares 3D prints.
+unity | Unity | Creation | unity | Makes games.
+unreal | Unreal Engine | Creation | unreal-engine | Makes games.
+steam | Steam | Games | steam | Games.
+epic games, epicgames | Epic Games | Games | epic-games-launcher | Games.
+battle.net, blizzard | Battle.net | Games | battle-net | Games.
+riot, valorant, league of legends | Riot Games | Games | riot-games | Games.
+ubisoft | Ubisoft | Games | ubisoft-connect | Games.
+electronic arts, ea desktop, ea app | EA | Games | ea | Games.
+gog galaxy | GOG | Games | gog | Games.
+minecraft | Minecraft | Games | minecraft | Game.
+roblox | Roblox | Games | roblox | Games.
+xbox, gamingservices, gamingapp, gameinput, gamebar | Xbox | Games | xbox | Games.
+nvidia, nvdisplay, geforce, physx | NVIDIA | Hardware | nvidia | Graphics card.
+amd, radeon | AMD | Hardware | amd | Processor and graphics card.
+intel, igfx, ighub, jhi_service, esrv | Intel | Hardware | intel | Processor and graphics card.
+realtek, rtkaud | Realtek | Hardware | lucide:audio-lines | Sound card.
+hewlett, \hp\, hp , hpsvc, hpapp, hptouch, hpsys, hpdiag, hpnetwork, hpomen, hpcomm, ad2f1837 | HP | Hardware | hp | Programs of the computer maker.
+dell | Dell | Hardware | dell | Programs of the computer maker.
+lenovo | Lenovo | Hardware | lenovo | Programs of the computer maker.
+asus | ASUS | Hardware | asus | Programs of the computer maker.
+logitech, logi, lghub | Logitech | Hardware | logitech | Mouse and keyboard.
+corsair, icue | Corsair | Hardware | corsair | Mouse and keyboard.
+razer | Razer | Hardware | razer | Mouse and keyboard.
+dolby, dts, waves, bang | Sound | Hardware | lucide:audio-lines | Sound settings.
+synaptics, elan, goodix | Touchpad | Hardware | lucide:mouse-pointer | Touchpad and fingerprint.
+canon, epson, brother, printer | Printer | Hardware | lucide:printer | Prints.
+bluetooth | Bluetooth | Hardware | lucide:bluetooth | Wireless devices.
+spotify | Spotify | Media | spotify | Music.
+vlc, videolan | VLC | Media | vlc | Plays videos.
+itunes, music.app | Music | Media | itunes | Music.
+plex | Plex | Media | plex | Films at home.
+jellyfin | Jellyfin | Media | jellyfin | Films at home.
+stremio | Stremio | Media | stremio | Films.
+netflix | Netflix | Media | netflix | Films.
+deezer | Deezer | Media | deezer | Music.
+sonarr | Sonarr | Media | sonarr | Finds series.
+radarr | Radarr | Media | radarr | Finds films.
+qbittorrent | qBittorrent | Media | qbittorrent | Downloads.
+kodi | Kodi | Media | kodi | Films at home.
+home-assistant, homeassistant | Home Assistant | Automation | home-assistant | Smart home.
+mosquitto | Mosquitto | Automation | mqtt | Messages between devices.
+node-red | Node-RED | Automation | node-red | Links services together.
+n8n | n8n | Automation | n8n | Automatic tasks.
+zapier | Zapier | Automation | zapier | Automatic tasks.
+autohotkey | AutoHotkey | Automation | autohotkey | Shortcuts.
+uptime-kuma | Uptime Kuma | Monitoring | uptime-kuma | Checks that sites answer.
+grafana | Grafana | Monitoring | grafana | Charts.
+prometheus, node-exporter, cadvisor | Prometheus | Monitoring | prometheus | Measures.
+loki, promtail | Loki | Monitoring | loki | Logs.
+netdata | Netdata | Monitoring | netdata | Measures.
+beszel | Beszel | Monitoring | beszel | Measures.
+sentry | Sentry | Monitoring | sentry | Bugs of apps.
+posthog | PostHog | Monitoring | posthog | Usage of apps.
+glances | Glances | Monitoring | glances | Measures.
+machine-map, machinemap | Machine map | Monitoring | lucide:map | This page.
+ntfy | ntfy | Monitoring | ntfy | Notifications.
+docuseal | DocuSeal | Office | docuseal | Signs documents.
+paperless | Paperless | Office | paperless-ngx | Files documents.
+plunk | Plunk | Communication | lucide:mail | Sends mails.
+postfix, exim | Mail | Communication | lucide:mail | Sends mails.
+rabbitmq | RabbitMQ | Automation | rabbitmq | Queues work.
+browserless, playwright, puppeteer, selenium | Automatic browser | Automation | lucide:globe | Opens web pages by itself.
+flaresolverr | FlareSolverr | Automation | flaresolverr | Opens web pages by itself.
+imgproxy | Images | Web | lucide:image | Resizes pictures.
+unattended-upgrades, apt-daily, dnf, packagekit | Updates | System | lucide:refresh-cw | Keeps the machine up to date.
+windows update, wuauserv, usosvc, updateorchestrator, waasmedic | Windows updates | System | lucide:refresh-cw | Keeps Windows up to date.
+cron.service, crond | Planned tasks | System | lucide:calendar-clock | Starts tasks at the right time.
+systemd | systemd | System | lucide:cog | Starts and watches the services of Linux.
+gnome, gdm, xorg, wayland, kde, plasma | Desktop | System | lucide:layout-dashboard | Shows the desktop.
+snapd | Snap | System | lucide:package | Installs apps.
+cups | Printing | Hardware | lucide:printer | Prints.
+networkmanager, systemd-networkd, systemd-resolved, wpa_supplicant | Connection | Network | lucide:network | Wifi and network.
+apple.podcasts, podcasts | Podcasts | Media | lucide:radio | Podcasts.
+expo, eas-cli | Expo | Development | expo | Makes mobile apps.
+gradle | Gradle | Development | gradle | Builds Android apps.
+.npm, npm-cache, pnpm, yarn | JavaScript packages | Development | npm | Parts of code downloaded from the internet.
+huggingface | Hugging Face | AI | hugging-face | AI models.
+whisper | Whisper | AI | openai | Turns voice into text.

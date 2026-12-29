@@ -1,0 +1,6 @@
+{
+ "name": "My server",
+ "lang": "en",
+ "system_name": "Server",
+ "icons": {"Shop": "my-shop", "Backups": "lucide:archive"}
+}
