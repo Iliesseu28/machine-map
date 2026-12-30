@@ -24,7 +24,7 @@ Il faut Python 3.9 ou plus récent, et rien d'autre : aucun paquet, aucun compte
 git clone https://github.com/Iliesseu28/machine-map
 cd machine-map
 python3 -m machinemap demo --lang fr   # un serveur inventé, pour visiter : http://localhost:8098
-python3 -m machinemap sizes            # mesure le disque, une à plusieurs minutes
+python3 -m machinemap sizes            # mesure les disques, une à plusieurs minutes
 python3 -m machinemap check            # ce que la page montrerait, comparé à ce que contient ta machine
 python3 -m machinemap icons            # les logos
 python3 -m machinemap install          # démarre avec la machine : http://localhost:8099
@@ -36,11 +36,13 @@ Sous Windows, écris `python` au lieu de `python3`. Sur un serveur Linux, lance-
 
 | Page | La question à laquelle elle répond |
 |---|---|
-| **Accueil** | Tout va bien ? Combien reste-t-il de disque, de mémoire et de processeur ? |
+| **Accueil** | Tout va bien ? Combien reste-t-il de disque, de mémoire et de processeur ? Une barre par disque, disques externes compris |
 | **Carte** | Qu'est-ce qui prend la place ? Par dossier, par type, par âge, les gros fichiers, les doublons, ce qui est récupérable |
 | **Rediffusion** | Qu'est-ce qui tournait quand la machine a ralenti ? Une journée se rejoue minute par minute |
 | **Nuit** | Quelles tâches sont passées pendant ton sommeil, et combien de temps ont-elles pris ? |
 | **Alertes** | Ce qui est en panne ou va l'être, pourquoi, et quoi faire |
+
+**Les disques externes** (SSD, disque dur, clé USB) sont trouvés tout seuls. Chacun a sa barre et sa carte. Débranché, il reste affiché en gris avec ce qu'il contenait.
 
 ## Tes données restent chez toi
 

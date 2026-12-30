@@ -43,13 +43,21 @@ python3 -m machinemap check
 
 If it takes over a minute, Docker is probably adding up its sizes. Let it finish.
 
-### 3. Measure the disk
+### 3. Measure the disks
 
 ```sh
 python3 -m machinemap sizes
 ```
 
 One to several minutes. Do it **before** naming things: it brings the folders, often a hundred new elements. Then it repeats once a day by itself. On macOS, protected folders (Documents, Photos...) are left out so that no permission window appears: tell the user, and offer `"protected_folders": true` if they want them counted.
+
+**The disks plugged in from outside** (SSD, hard disk, USB stick) are found alone and measured by the same command, one after the other. Each gets its own bar on the home page and its own map; when it is unplugged it stays there in grey, with what it held. What to do:
+
+1. Before measuring, ask the user which disks they use with this machine, and to plug them in: a disk that is not there cannot be seen.
+2. `check` prints one line per disk: model, size, share explained. Every disk the user named must be there. If one is missing, it is a bug worth reporting.
+3. Give them the names the user says ("the backup disk"), with `disk_names` in `config.json`: see [the settings](docs/SETTINGS.md#disks-plugged-in-from-outside). Name their folders in `rules.json`, like the rest.
+4. On macOS, the system may ask once whether Python may read files on a removable volume: tell the user before, and that "Allow" only lets it read. If it was refused, the disk shows as "Not measured".
+5. A Time Machine disk is shown as one block: its copies are never opened.
 
 ### 4. Name what is unknown: the step that matters
 

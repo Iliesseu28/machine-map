@@ -2,10 +2,12 @@
 import base64
 import ctypes
 import datetime
+import hashlib
 import json
 import os
 import re
 import shlex
+import struct
 import subprocess
 import time
 import winreg
@@ -55,6 +57,32 @@ def drive_letters():
         if K32.QueryDosDeviceW(d, b, 1024):
             r[b.value] = d
     return r
+
+
+def device(letter):
+    """The physical disk behind a letter, without administrator rights -> {"disk": id, "kind": "ssd|disk|stick", "hw": model, "outside": plugged from outside}"""
+    K32.CreateFileW.restype = ctypes.c_void_p
+    h = K32.CreateFileW("\\\\.\\" + letter, 0, 3, None, 3, 0, None)
+    if h in (None, ctypes.c_void_p(-1).value):
+        return {}
+    try:
+        def ask(code, data=b""):
+            b, n = ctypes.create_string_buffer(2048), w.DWORD()
+            ok = K32.DeviceIoControl(ctypes.c_void_p(h), code, data or None, len(data), b, 2048, ctypes.byref(n), None)
+            return b.raw[:n.value] if ok else b""
+        number, what, seek = ask(0x2D1080), ask(0x2D1400, bytes(12)), ask(0x2D1400, struct.pack("<III", 7, 0, 0))
+        if len(what) < 32:
+            return {}
+        removable, bus = what[10], struct.unpack_from("<I", what, 28)[0]
+        text = lambda at: what[at:what.index(b"\0", at)].decode("ascii", "replace").strip() if 0 < at < len(what) and b"\0" in what[at:] else ""
+        maker, model, serial = (text(struct.unpack_from("<I", what, i)[0]) for i in (12, 16, 24))
+        hw = " ".join(x for x in (maker.rstrip(", "), model) if x)
+        outside = bus in (4, 7, 12, 13)                 # FireWire, USB, SD and MMC cards
+        kind = "stick" if removable or bus in (12, 13) else "ssd" if bus == 17 or (len(seek) >= 9 and not seek[8]) else "disk"
+        name = f"{hw}|{serial}" if serial.strip("0 _.") else f"{hw}|{struct.unpack('<3I', number)[1] if len(number) == 12 else letter}"
+        return {"disk": hashlib.sha1(name.encode()).hexdigest()[:10], "kind": kind, "hw": hw, "outside": outside}
+    finally:
+        K32.CloseHandle(ctypes.c_void_p(h))
 
 
 def processes():
@@ -222,7 +250,7 @@ class System:
     kind, name = "windows", "Windows"
 
     def __init__(self):
-        self.letters, self.cores = drive_letters(), os.cpu_count() or 1
+        self.letters, self.cores, self.devices = drive_letters(), os.cpu_count() or 1, {}
         self.paths, self.cmds = {}, {}      # (pid, birth) -> path, words
         self.last, self.times, self.owner, self.services = {}, None, {}, {}
         self.labels, self.dirs, self.names, self.tasks_seen, self.new_runs = {}, {}, {}, {}, []
@@ -247,14 +275,21 @@ class System:
     def drives(self):
         if time.time() - getattr(self, "drives_at", 0) < 20:
             return self.known_drives
-        r = []
-        for d in self.letters.values():
+        r, self.letters = [], drive_letters()           # a disk can be plugged in at any time
+        for d in sorted(self.letters.values()):
             kind = K32.GetDriveTypeW(d + "\\")
             if kind not in (2, 3):
                 continue
             free, total = ctypes.c_ulonglong(), ctypes.c_ulonglong()
             if K32.GetDiskFreeSpaceExW(d + "\\", None, ctypes.byref(total), ctypes.byref(free)) and total.value:
-                r.append({"path": d + "\\", "name": d, "total": total.value, "used": total.value - free.value, "main": kind == 3})
+                key = (d, total.value)
+                if key not in self.devices:
+                    n = ctypes.create_unicode_buffer(260)
+                    K32.GetVolumeInformationW(d + "\\", n, 260, None, None, None, None, 0)
+                    self.devices[key] = device(d) | {"label": n.value or d}
+                x = self.devices[key]
+                r.append({"path": d + "\\", "name": d, "total": total.value, "used": total.value - free.value, "main": kind == 3 and not x.get("outside")} | x)
+        self.devices = {k: v for k, v in self.devices.items() if k[0] in {x["name"] for x in r}}
         self.known_drives, self.drives_at = r, time.time()
         return r
 
@@ -472,9 +507,6 @@ class System:
         items["sys:os"] = {"id": "sys:os", "g": "system", "n": "Windows", "s": "on", "app": "os", "look": "windows", "tech": "C:\\Windows"}
         items["sys:shared"] = {"id": "sys:shared", "g": "system", "n": "Drivers and shared memory", "s": "on", "app": "os"}
         items["sys:memory"] = {"id": "sys:memory", "g": "system", "n": "Compressed memory", "s": "on", "app": "os"}
-        for d in self.drives():
-            if not d["main"]:
-                items["v:" + d["name"]] = {"id": "v:" + d["name"], "g": "folder", "n": f"Drive {d['name']}", "s": "on", "app": "drives", "holds_size": (d["used"], d["total"])}
         return list(items.values())
 
     def wsl(self):

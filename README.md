@@ -24,7 +24,7 @@ You need Python 3.9 or newer, and nothing else: no package to install, no accoun
 git clone https://github.com/Iliesseu28/machine-map
 cd machine-map
 python3 -m machinemap demo       # an invented server, to look around: http://localhost:8098
-python3 -m machinemap sizes      # measures the disk, one to several minutes
+python3 -m machinemap sizes      # measures the disks, one to several minutes
 python3 -m machinemap check      # what the page would show, compared with what your machine holds
 python3 -m machinemap icons      # the logos
 python3 -m machinemap install    # starts with the machine: http://localhost:8099
@@ -36,7 +36,7 @@ On Windows, write `python` instead of `python3`. On a Linux server, run it as ro
 
 | Page | The question it answers |
 |---|---|
-| **Home** | Is everything fine, and how much disk, memory and processor is left? |
+| **Home** | Is everything fine, and how much disk, memory and processor is left? One bar per disk, those plugged in from outside included |
 | **Map** | What takes the space? By folder, by kind of file, by age, the biggest files, the duplicates, what could be had back |
 | **Replay** | What was running when the machine slowed down? Play a day back, minute by minute |
 | **Night** | Which planned tasks ran while you slept, and how long did they take? |
@@ -47,7 +47,8 @@ On Windows, write `python` instead of `python3`. On a Linux server, run it as ro
 
 What it gathers:
 
-- **Every system**: programs and apps (open or closed), services, planned tasks, disks, folders, git projects.
+- **Every system**: programs and apps (open or closed), services, planned tasks, folders, git projects.
+- **Every disk**: the one inside, and the SSD, hard disks and USB sticks plugged in. Each has its own map. Unplugged, it stays in grey with what it held.
 - **Docker** (and Podman): containers, volumes, images, build cache. Coolify and Compose projects are recognised.
 - **n8n** workflows and **pg_cron** jobs (Supabase included), which the system itself knows nothing about.
 - Anything else, with [a small Python file](examples/connectors/example.py).

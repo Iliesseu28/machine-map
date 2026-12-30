@@ -13,6 +13,7 @@ import threading
 import time
 
 from . import config as cfg
+from . import disks
 from .i18n import Translator
 
 CORES, RAM, DISK = 8, 32000, 480
@@ -74,6 +75,10 @@ TWINS = [("/srv/photos/2026/Wedding, full film.mov", "/srv/films/Wedding, full f
 BACK = [("back", "Cache of a program", "", "/home/alex/.cache/browser", 1700, 2), ("back", "Updates already installed", "", "/var/cache/apt/archives", 1400, 12), ("back", "Logs of the system", "", "/var/log/journal", 2600, 0), ("back", "Temporary files, 7 days old or more", "", "/tmp", 900, 30),
         ("rebuild", "Parts downloaded for a project", "npm install", "/home/alex/projects/shop/node_modules", 1100, 40), ("rebuild", "Parts downloaded for a project", "npm install", "/home/alex/projects/blog/node_modules", 480, 210), ("rebuild", "Result of a build", "npm run build", "/home/alex/projects/shop/.next", 390, 40),
         ("rebuild", "Downloads kept by a tool", "npm install", "/home/alex/.npm/_cacache", 1300, 9), ("decide", "AI models", "", DOCK + "ollama/models", 28200, 20), ("decide", "The bin", "", "/home/alex/.local/share/Trash", 2300, 60)]
+# the disks around the machine: id, kind, model, GB, [volume, [folder, GB, [folder inside, GB]]]
+AROUND = [("demo-ssd", "ssd", "Pocket SSD 1TB", 1000, [("Work", [("Projects", 212, [("shop", 96), ("mobile app", 61), ("website", 38)]), ("Videos to edit", 168, [("Summer film", 92), ("Interviews", 54)]), ("Photos of the year", 94, []), ("AI models", 71, []), ("Music", 38, [])])]),
+          ("demo-disk", "disk", "Desk Drive 4TB", 4000, [("Backups", [("Copies of the server", 820, [("December", 310), ("November", 290), ("October", 210)]), ("Phones", 140, [])]), ("Films", [("Films", 610, []), ("Series", 290, [])]), ("Games", [("Games", 240, [])]), ("Old projects", [("Archives", 130, [])])]),
+          ("demo-stick", "stick", "USB Flash", 64, [("HOLIDAYS", [("Photos", 31, []), ("Films for the train", 14, [])])])]
 BY_KIND = {"photos": [64, 33, 0, 0, 3, 0, 0, 0, 0], "films": [97, 0, 2, 1, 0, 0, 0, 0, 0], "shop-media": [2, 80, 0, 3, 15, 0, 0, 0, 0], "ollama": [0, 0, 0, 0, 0, 0, 0, 100, 0], "backups": [0, 0, 0, 0, 100, 0, 0, 0, 0], "usr": [0, 0, 0, 2, 3, 70, 12, 8, 5], "projects": [0, 8, 0, 6, 0, 4, 78, 2, 2]}
 
 
@@ -158,7 +163,9 @@ class System:
         return [["main program", round(v[0] * .7), round(v[1] * .8 / CORES * 100, 1)], ["helper", round(v[0] * .3), round(v[1] * .2 / CORES * 100, 1)]] if v else []
 
     def drives(self):
-        return [{"path": "/", "name": "/", "total": DISK * 1e9, "used": (DISK - self.free(time.time())) * 1e9, "main": True}]
+        return [{"path": "/", "name": "/", "total": DISK * 1e9, "used": (DISK - self.free(time.time())) * 1e9, "main": True, "disk": "demo", "kind": "ssd"}] + [
+            {"path": f"/media/{v}", "name": v, "label": v, "total": gb * 1e9, "used": sum(k[1] for k in ks) * 1e9, "free": (gb - sum(k[1] for _, x in vs for k in x)) * 1e9, "main": False, "disk": i, "pool": i, "kind": kind, "hw": hw}
+            for i, kind, hw, gb, vs in AROUND if kind != "stick" for v, ks in vs]
 
     def places(self):
         return {x[10]: ident(x) for x in THINGS if x[3] == "folder"} | {"/usr": "os", "/var/log": "os", "/var/cache": "os", "/home/alex": "files"}
@@ -178,6 +185,15 @@ def sizes(system):
     shares = {p: [[round(v * k / 100) for k in next((q for n, q in BY_KIND.items() if n in p), [0, 3, 0, 5, 7, 5, 5, 65, 10])], [round(v * a) for a in ((.7, .2, .06, .04) if p in grow else (.1, .25, .25, .4))]] for p, v in base.items()}
     return {"days": days, "inside": {}, "repos": [p for p in base if "/projects/" in p], "at": now, "denied": 0, "asks": [], "files": 1284000, "seconds": 21.4, "shares": shares, "twins_left": 0,
             "big": sorted(([round(g * GB), now - age * 86400, p, k, ""] for p, g, k, age in FILES), reverse=True), "twins": [[mb, [a, b]] for a, b, mb in TWINS], "back": [[lv, what, how, p, mb, now - age * 86400] for lv, what, how, p, mb, age in BACK]}
+
+
+def around(folder):
+    """What was read on the other disks, and the stick that was unplugged three days ago."""
+    now = int(time.time())
+    disks.write(folder, "outside.json", {i: {"at": now - 7200, "vols": [{"n": v, "path": f"/media/{v}", "mb": sum(k[1] for k in ks) * GB, "k": [[n, g * GB, [[a, b * GB] for a, b in inside]] for n, g, inside in ks]} for v, ks in vs]} for i, _, _, _, vs in AROUND})
+    i, kind, hw, gb, vs = AROUND[-1]
+    used = sum(k[1] for _, ks in vs for k in ks) * 1e9
+    disks.write(folder, "disks.json", {i: {"kind": kind, "hw": hw, "main": False, "total": gb * 1e9, "used": used, "vols": [{"path": f"/media/{v}", "n": v, "used": used, "copy": False} for v, _ in vs], "seen": now - 3 * 86400}})
 
 
 def fill(e, system):
@@ -222,6 +238,7 @@ def run(port, lang="en", offline=False):
         c, system = cfg.load(d), System()
         with open(os.path.join(d, "sizes.json"), "w", encoding="utf8") as f:
             json.dump(sizes(system), f)
+        around(d)
         e = Engine(c, system, Translator(lang))
         e.measure()
         e.extra_sizes = {ident(x): x[9] for x in THINGS if x[3] == "container"}

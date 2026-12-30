@@ -5,7 +5,7 @@
     scan         everything found, as JSON (for an AI that writes rules.json)
     unknown      only what has no name or no explanation yet
     icons        gathers the logos (--offline: only those of the installed programs)
-    sizes        measures the disk now
+    sizes        measures the disks now (--main: only those of the machine, --others: only those plugged in from outside)
     install      starts the page with the machine, and keeps it running     uninstall   the opposite
     token        where the password for the other machines is kept
     demo         an invented server, to see the page without installing anything
@@ -26,6 +26,15 @@ def make(a):
         c["port"] = a.port
     from . import systems
     return c, systems.load(), Translator(c["lang"])
+
+
+def others(c, system, only=None):
+    """The disks plugged in from outside, one after the other."""
+    from . import disks, sizes
+    if c.get("other_disks") is False:
+        return
+    sizes.background()
+    disks.measure(system.kind, system.drives(), c["dir"], [os.path.expanduser(x) for x in c.get("skip", [])], only, lambda d: print(f"{d['hw'] or d['kind']}: {round(d['used'] / 1e9)} GB used", flush=True))
 
 
 def sizes(c, system):
@@ -57,6 +66,8 @@ def main():
     p.add_argument("--lang", help="language of the demo (en, fr); elsewhere it is \"lang\" in config.json")
     p.add_argument("--offline", action="store_true")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--main", action="store_true")
+    p.add_argument("--others", nargs="?", const="", metavar="ID,ID")
     a = p.parse_args()
     if a.command == "demo":
         from . import demo
@@ -72,8 +83,10 @@ def main():
         from . import install
         return getattr(install, a.command)(c)
     if a.command == "sizes":
-        d = sizes(c, system)
-        return print(json.dumps({"files": d["files"], "not readable": d["denied"], "folders": len(next(reversed(d["days"].values())))}))
+        if a.others is None:
+            d = sizes(c, system)
+            print(json.dumps({"files": d["files"], "not readable": d["denied"], "folders": len(next(reversed(d["days"].values())))}), flush=True)
+        return None if a.main else others(c, system, a.others.split(",") if a.others else None)
     from .engine import Engine
     e = Engine(c, system, t)
     if a.command == "serve":
@@ -104,6 +117,7 @@ def main():
     e.measure()
     e.connector_sizes()
     e.summarise()
+    e.look_at_disks()
     return sys.exit(report(e, a.json))
 
 

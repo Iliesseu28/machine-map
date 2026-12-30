@@ -21,12 +21,15 @@ def look(e, now):
     lost = slope(e.history.disk(now, free))
     days = round(free / lost) if lost and lost > .2 else None
     disk = {"free": round(free), "total": round(total), "perday": None if lost is None else round(lost, 1), "days": days}
-    for d in e.system.drives():
+    for d in main:
         left, share = (d["total"] - d["used"]) / 1e9, d["used"] / d["total"]
-        soon = days if d["main"] and len(main) == 1 else None
+        soon = days if len(main) == 1 else None
         if share > .9 or (soon is not None and soon <= 21):
             why = t("{0} GB left out of {1}.", round(left), round(d["total"] / 1e9)) + (" " + t("At this pace, it is full in {0} days.", soon) if soon is not None and soon < 90 else "")
-            add("disk:" + d["name"], "ko" if share > .96 or (soon is not None and soon <= 7) else "warn", t("The disk {0} is almost full", "" if len(main) == 1 and d["main"] else d["name"]).replace("  ", " ").strip(), why, t("Look at the map in Storage view: the biggest rectangles are the first to lighten."))
+            add("disk:" + d["name"], "ko" if share > .96 or (soon is not None and soon <= 7) else "warn", t("The disk {0} is almost full", "" if len(main) == 1 else d["name"]).replace("  ", " ").strip(), why, t("Look at the map in Storage view: the biggest rectangles are the first to lighten."))
+    for d in e.disks.list:
+        if d["on"] and not d["main"] and d["kind"] != "stick" and not all(v["copy"] for v in d["vols"]) and d["used"] / d["total"] > .95:
+            add("disk:" + d["id"], "warn", t("The disk {0} is almost full", d["n"]), t("{0} GB left out of {1}.", round((d["total"] - d["used"]) / 1e9), round(d["total"] / 1e9)), t("Look at its map: the biggest rectangles are the first to lighten."))
     if m.get("ram_total") and m["ram"] / m["ram_total"] > .9:
         add("ram", "ko" if m["ram"] / m["ram_total"] > .96 else "warn", t("Memory is almost full"), t("{0} % of the memory is taken.", round(m["ram"] / m["ram_total"] * 100)), t("Look at the map in Memory view: the biggest rectangle is the first suspect."))
     with e.history.lock:

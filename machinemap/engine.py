@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 
-from . import connectors, schedule, watch
+from . import connectors, disks, schedule, watch
 from .history import History
 from .icons import Shelf
 from .place import Placer, squash
@@ -41,6 +41,7 @@ class Engine:
         if self.placer.rules.error:
             self.fault("rules", ValueError(self.placer.rules.error))
         self.size_state = {"at": 0, "denied": 0, "asks": []}
+        self.disks, self.plugged = disks.Disks(self.dir, system, t, config.get("disk_names"), self.placer.rules), []
 
     # ---- pages
 
@@ -67,7 +68,7 @@ class Engine:
     def state(self):
         with self.lock:
             return {"v": 1, "name": self.c["name"], "icons": self.icons, "os": self.system.kind, "lang": self.t.lang, "pieces": list(self.pieces.values()), "measures": self.measures, "machine": self.machine,
-                    "sources": self.sources, "summary": self.summary, "alerts": self.alerts, "count": self.count, "log": list(self.log), "routine": list(self.routine), "groups": self.c.get("groups", [])}
+                    "sources": self.sources, "summary": self.summary, "alerts": self.alerts, "count": self.count, "log": list(self.log), "routine": list(self.routine), "groups": self.c.get("groups", []), "disks": self.plugged}
 
     # ---- sources
 
@@ -181,6 +182,7 @@ class Engine:
             for p, mb in v.items():
                 z[owner[os.path.normcase(p)]] += mb
             self.days[day] = z
+        self.last_day = d["days"][max(d["days"])] if d["days"] else {}
         for p, l in d.get("inside", {}).items():
             if os.path.normcase(p) in owner:
                 inside.setdefault(owner[os.path.normcase(p)], []).extend(l)
@@ -342,12 +344,40 @@ class Engine:
         if len(days) > 2:
             since = min(d for d in days if d >= (datetime.date.today() - datetime.timedelta(days=8)).isoformat())
             grow = {i: v - days[since].get(i, 0) for i, v in days[max(days)].items() if i in days[since] and v - days[since][i] >= 50}
-        s = {"r": self.history.summary(), "st": st, "inside": self.inside_disk | self.details, "grow": grow, "since": since}
+        s = {"r": self.history.summary(), "st": st, "inside": self.inside_disk | self.details, "grow": grow, "since": since, "on": self.by_disk(drives, st)}
         with self.lock:
             changed, self.summary = s != self.summary, s
             self.count = self.coverage()
         if changed:
             self.push("summary", s)
+
+    def look_at_disks(self):
+        """Who is plugged in, and what each one holds."""
+        if self.c.get("other_disks") is False:
+            return
+        self.disks.refresh(self.system.drives())
+        rows = self.disks.rows()
+        if [r | {"seen": 0} for r in rows if r["on"]] + [r for r in rows if not r["on"]] != getattr(self, "told_disks", None):
+            self.told_disks = [r | {"seen": 0} for r in rows if r["on"]] + [r for r in rows if not r["on"]]
+            self.plugged = rows
+            self.push("disks", rows)
+
+    def by_disk(self, drives, st):
+        """Several disks in the machine: {disk: {piece: MB}}, so that each one has its own map. {} when there is only one."""
+        main = [d for d in disks.group(drives) if d["main"]]
+        if len(main) < 2 or not getattr(self, "days", None):
+            return {}
+        roots = sorted(((os.path.normcase(v["path"]).rstrip("\\/") + os.sep, d["id"]) for d in main for v in d["vols"]), key=lambda x: -len(x[0]))
+        r, seen = {d["id"]: collections.Counter() for d in main}, collections.Counter()
+        for p, mb in self.last_day.items():
+            n = os.path.normcase(p)
+            k = next((d for q, d in roots if (n.rstrip("\\/") + os.sep).startswith(q)), main[0]["id"])
+            r[k][self.owner[n]] += mb
+            seen[self.owner[n]] += mb
+        for i, mb in st.items():        # what is not a folder (the images of Docker, the files of the system): on the first disk
+            if mb > seen[i] and i != "d:rest":
+                r[main[0]["id"]][i] += mb - seen[i]
+        return {k: {i: v for i, v in x.items() if v > 0} | {"d:rest": max(0, round(next(d["used"] for d in main if d["id"] == k) / 1e6 - sum(x.values())))} for k, x in r.items()}
 
     def warn(self):
         now = time.time()
@@ -377,13 +407,20 @@ class Engine:
                 self.details |= c.details()
 
     def walk_disk(self):
-        """Once a day, in a separate process of low priority."""
-        if time.time() - self.size_state["at"] < 20 * 3600 or self.c.get("disk_walk") is False:
+        """Once a day, in a separate process of low priority. A disk that was just plugged in does not wait for its turn."""
+        if self.c.get("disk_walk") is False:
             return
-        p = subprocess.run([sys.executable, "-m", "machinemap", "sizes", "--dir", self.dir], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), capture_output=True, text=True, timeout=5 * 3600, check=False, **HIDDEN)
+        if time.time() - self.size_state["at"] >= 20 * 3600:
+            self.measure_apart("--main")
+            self.source("system", self.inventory)
+        for i in disks.due(self.dir, disks.group(self.system.drives()), time.time()) if self.c.get("other_disks") is not False else []:
+            self.measure_apart("--others", i)
+            self.source("disks", self.look_at_disks)
+
+    def measure_apart(self, *what):
+        p = subprocess.run([sys.executable, "-m", "machinemap", "sizes", *what, "--dir", self.dir], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), capture_output=True, text=True, timeout=5 * 3600, check=False, **HIDDEN)
         if p.returncode:
             raise OSError(p.stderr.strip()[-200:])
-        self.source("system", self.inventory)
 
     # ---- questions of the page
 
@@ -402,6 +439,8 @@ class Engine:
                 datetime.date.fromisoformat(q["day"])
                 return self.history.day(q["day"], m["cores"], m["ram_total"], m["disk_total"])
             return self.history.overview(m.get("cores", 1))
+        if what == "disk" and q.get("id"):
+            return self.disks.one(q["id"])
         if what == "disk":
             return getattr(self, "disk", {}) | {"shares": getattr(self, "shares", {})}
         if what == "inside":
@@ -430,7 +469,8 @@ class Engine:
         loop("summary", 120, lambda: self.ready.is_set() and self.summarise(), 8)
         loop("alerts", 30, lambda: self.ready.is_set() and self.warn(), 12)
         loop("connector sizes", 6 * 3600, lambda: self.ready.wait(300) and self.connector_sizes(), 5)
-        loop("disk walk", 1800, lambda: self.ready.wait(300) and self.walk_disk(), 10)
+        loop("disks", 20, self.look_at_disks)
+        loop("disk walk", 300, lambda: self.ready.wait(300) and self.walk_disk(), 10)
         threading.Thread(target=self.rules_watch, daemon=True).start()
 
     def rules_watch(self):

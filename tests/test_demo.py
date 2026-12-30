@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from machinemap import config as cfg
-from machinemap import demo
+from machinemap import demo, disks
 from machinemap.engine import Engine
 from machinemap.i18n import Translator
 from machinemap.place import Rules
@@ -98,6 +98,74 @@ class Files(unittest.TestCase):
                 with open(os.path.join(d, "rules.json"), "w", encoding="utf8") as h:
                     h.write(text)
                 self.assertIn("rules.json", Rules(os.path.join(d, "rules.json")).error)
+
+
+class Disks(unittest.TestCase):
+    G = 1e9
+
+    def volume(self, name, disk, total, used, free, **more):
+        return {"path": "/v/" + name, "name": name, "label": name, "total": total * self.G, "used": used * self.G, "free": free * self.G, "main": False, "disk": disk, "pool": disk, "kind": "disk", "hw": ""} | more
+
+    def test_volumes_of_one_disk_are_counted_once(self):
+        # an APFS disk: every volume answers with the size of the whole, except the one that has a limit of its own
+        d = disks.group([self.volume("Limited", "a", 200, 84, 116), self.volume("Films", "a", 4000, 900, 2400), self.volume("Games", "a", 4000, 616, 2400), self.volume("/", "b", 250, 200, 50, main=True, kind="ssd")])
+        self.assertEqual([(x["id"], round(x["total"] / self.G), round(x["used"] / self.G)) for x in d], [("b", 250, 200), ("a", 4000, 1600)])
+
+    def test_names(self):
+        with tempfile.TemporaryDirectory() as f:
+            drives = [self.volume("/", "in", 250, 200, 50, main=True, kind="ssd"), self.volume("Work", "s", 1024, 1, 1023, kind="ssd"), self.volume("Films", "d", 4000, 1, 3999), self.volume("Old", "e", 4000, 1, 3999), self.volume("K", "k", 64, 1, 63, kind="stick")]
+            names = lambda lang, own=None: [x["n"] for x in disks.Disks(f, demo.System, Translator(lang), own).refresh(drives)]
+            self.assertEqual(names("en"), ["Internal", "SSD 1 TB", "Disk 4 TB, Films", "Disk 4 TB, Old", "USB stick"])
+            self.assertEqual(names("fr", {"Work": "Bureau"}), ["Interne", "Bureau", "Disque 4 To, Films", "Disque 4 To, Old", "Clé USB"])
+
+    def test_an_unplugged_disk_stays(self):
+        with tempfile.TemporaryDirectory() as f:
+            a, b = self.volume("/", "in", 250, 200, 50, main=True), self.volume("Work", "s", 1000, 400, 600, kind="ssd")
+            d = disks.Disks(f, demo.System, Translator("en"))
+            d.refresh([a, b])
+            d.refresh([a])
+            self.assertEqual([(x["id"], x["on"], x["used"]) for x in d.rows()], [("in", True, 200000), ("s", False, 400000)])
+            again = disks.Disks(f, demo.System, Translator("en"))       # and after a restart as well
+            self.assertEqual([x["on"] for x in again.refresh([a])], [True, False])
+            again.known["s"]["seen"] -= disks.FORGET + 1
+            self.assertEqual([x["id"] for x in again.refresh([a])], ["in"])
+
+    def test_measure(self):
+        with tempfile.TemporaryDirectory() as d:
+            v = os.path.join(d, "disk")
+            os.makedirs(os.path.join(v, "Photos", "2026"))
+            os.makedirs(os.path.join(v, "Films"))
+            for p, mb in ((("Photos", "2026", "a.mov"), 40), (("Films", "b.mkv"), 20), (("loose.zip",), 5)):
+                with open(os.path.join(v, *p), "wb") as h:
+                    h.write(b"x" * mb * 1_000_000)
+            kind = {"nt": "windows", "posix": "macos" if sys.platform == "darwin" else "linux"}[os.name]
+            drives = [self.volume("X", "x", 1, .065, .935, path=v)]
+            disks.measure(kind, drives, d)
+            x = disks.Disks(d, demo.System, Translator("en"))
+            x.refresh(drives)
+            t = x.one("x")["vols"][0]
+            self.assertEqual([k["n"] for k in t["k"]], ["Photos", "Films", "Small folders and loose files"])
+            self.assertAlmostEqual(t["k"][0]["mb"], 40, delta=1)
+            self.assertEqual(t["k"][0]["k"][0][0], "2026")
+            self.assertEqual(disks.due(d, disks.group(drives), time.time()), [])
+
+    def test_two_disks_inside(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "config.json"), "w", encoding="utf8") as f:
+                json.dump({"docker": False, "n8n": False, "databases": False, "disk_walk": False}, f)
+            s = demo.System()
+            s.drives = lambda: [self.volume("/", "one", 480, 300, 180, main=True, path="/"), self.volume("films", "two", 200, 74.8, 125.2, main=True, path="/srv/films")]
+            with open(os.path.join(d, "sizes.json"), "w", encoding="utf8") as f:
+                json.dump(demo.sizes(s), f)
+            e = Engine(cfg.load(d), s, Translator("en"))
+            e.measure()
+            e.inventory()
+            e.summarise()
+            on = e.summary["on"]
+            self.assertEqual(sorted(on), ["one", "two"])
+            self.assertEqual({k: v for k, v in on["two"].items() if v}, {"d:/srv/films": 74800})
+            self.assertNotIn("d:/srv/films", on["one"])
+            e.history.close()
 
 
 @unittest.skipUnless(os.name == "nt", "Windows only")

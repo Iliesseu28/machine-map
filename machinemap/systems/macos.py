@@ -2,6 +2,7 @@
 import ctypes
 import ctypes.util
 import glob
+import hashlib
 import os
 import plistlib
 import re
@@ -34,6 +35,13 @@ def footprint(pid):
     return b[9] / 1e6 if LIB.proc_pid_rusage(pid, 2, b) == 0 else None      # ri_phys_footprint after 16 bytes of uuid
 
 
+def diskutil(*what):
+    try:
+        return plistlib.loads(subprocess.run(["diskutil", *what[:-1], "-plist", *what[-1:]] if len(what) > 1 and what[0] == "info" else ["diskutil", *what, "-plist"], capture_output=True, timeout=30, check=False).stdout)
+    except Exception:                   # an unreadable disk: shown without its model
+        return {}
+
+
 def seconds(t):
     d, _, t = t.rpartition("-")
     n = 0
@@ -64,6 +72,7 @@ class System:
     def __init__(self):
         self.cores, self.last, self.times, self.cpu, self.procs, self.owner, self.cmds = os.cpu_count() or 1, {}, None, 0, {}, {}, {}
         self.jobs, self.pids, self.counts, self.new_runs, self.programs, self.bundles = {}, {}, {}, [], {}, {}
+        self.devices, self.wholes, self.roles = {}, {}, {}
         self.page, self.ram = sysctl("hw.pagesize") or 16384, sysctl("hw.memsize")
 
     def machine(self):
@@ -86,15 +95,34 @@ class System:
         return {"ram": round(used / 1e6), "ram_total": round(self.ram / 1e6), "cpu": round(self.cpu, 1), "cores": self.cores, "swap": round(float(s[2].replace(",", "."))) if s else 0, "swap_total": round(float(s[1].replace(",", "."))) if s else 0,
                 "disk": round(sum(d["used"] for d in dr) / 1e9), "disk_total": round(sum(d["total"] for d in dr) / 1e9), "t": int(time.time())}
 
+    def device(self, dev):
+        """What macOS says of one volume: its name, and the physical disk under it."""
+        v = diskutil("info", dev)
+        if v.get("BusProtocol") == "Disk Image" or set(self.roles.get(v.get("DeviceIdentifier"), [])) - {"Data", "Backup"}:
+            return None                 # an installer that was opened, or a part of the system
+        part = (v.get("APFSPhysicalStores") or [{}])[0].get("APFSPhysicalStore") or v.get("DeviceIdentifier") or os.path.basename(dev)
+        whole = re.match(r"(disk\d+|.*)", part)[1]
+        if whole not in self.wholes:
+            w, p = diskutil("info", whole), diskutil("info", part)
+            hw = re.sub(r" Media$", "", w.get("IORegistryEntryName") or w.get("MediaName") or "").strip()
+            self.wholes[whole] = {"disk": hashlib.sha1(f"{hw}|{w.get('TotalSize')}|{p.get('DiskUUID') or p.get('VolumeUUID')}".encode()).hexdigest()[:10], "hw": hw,
+                                  "kind": "stick" if w.get("RemovableMedia") else "ssd" if w.get("SolidState") else "disk"}
+        return self.wholes[whole] | {"label": v.get("VolumeName") or "", "pool": v.get("APFSContainerReference") or dev, "copy": "Backup" in self.roles.get(v.get("DeviceIdentifier"), [])}
+
     def drives(self):
-        r = []
+        r, seen = [], []
         for x in sh("df", "-Pk").splitlines()[1:]:
             m = re.match(r"(/dev/\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+\S+\s+(/.*)$", x)
-            if not m or (m[5] != "/System/Volumes/Data" and not m[5].startswith("/Volumes/")) or int(m[2]) < 3e5:
-                continue
-            total, free = int(m[2]) * 1024, int(m[4]) * 1024
-            main = m[5] == "/System/Volumes/Data"
-            r.append({"path": "/" if main else m[5], "name": "Macintosh HD" if main else os.path.basename(m[5]), "total": total, "used": total - free if main else int(m[3]) * 1024, "main": main, "dev": m[1]})
+            if m and int(m[2]) >= 3e5 and (m[5] == "/System/Volumes/Data" or m[5].startswith(("/Volumes/", "/Users/"))) and not m[5].startswith("/Volumes/."):
+                seen.append((m[1], int(m[2]) * 1024, int(m[3]) * 1024, int(m[4]) * 1024, m[5]))
+        known = {(x[0], x[4]) for x in seen}
+        if known != set(self.devices):              # diskutil is slow: asked again only when a disk comes or goes
+            self.roles = {v["DeviceIdentifier"]: v.get("Roles") or [] for c in diskutil("apfs", "list").get("Containers", []) for v in c.get("Volumes", [])}
+            self.wholes, self.devices = {}, {(d, p): self.device(d) for d, p in sorted(known)}
+        for dev, total, used, free, path in seen:
+            x, main = self.devices[dev, path], path == "/System/Volumes/Data"
+            if x is not None:
+                r.append({"path": "/" if main else path, "name": "Macintosh HD" if main else x["label"] or os.path.basename(path), "total": total, "used": total - free if main else used, "free": free, "main": main, "dev": dev} | x)
         return r
 
     def processes(self):
@@ -251,8 +279,9 @@ class System:
                 items["a:" + d.lower()] = {"id": "a:" + d.lower(), "g": "app", "n": "Homebrew", "s": "off", "tech": d, "path": d, "look": "homebrew", "holds": f"{len(n)}: " + ", ".join(n[:14]), "count": len(n)}
         items["sys:os"] = {"id": "sys:os", "g": "system", "n": "macOS", "s": "on", "app": "os", "look": "macos apple"}
         items["sys:kernel"] = {"id": "sys:kernel", "g": "system", "n": "Kernel and graphics memory", "s": "on", "app": "os"}
-        for d in self.drives():
-            if not d["main"]:
+        volumes = self.drives()
+        for d in volumes:
+            if not d["main"] and d["disk"] in {x["disk"] for x in volumes if x["main"]}:        # the other disks have their own map: see disks.py
                 items["v:" + d["name"]] = {"id": "v:" + d["name"], "g": "folder", "n": d["name"], "s": "on", "app": "drives", "holds_size": (d["used"], d["total"])}
         self.pids = {pid: self.jobs[k] for k, (pid, _) in now.items() if pid and k in self.jobs}
         return list(items.values())

@@ -4,7 +4,9 @@
     inventory()  -> [item]                                                    everything that exists, awake or asleep: every few minutes
     states(items)-> updates the state of known items                          every 15 s
     inside(id)   -> [[program, MB, % of the machine]]                         what runs in one piece
-    drives()     -> [{"path", "name", "total", "used", "main"}]               bytes
+    drives()     -> [{"path", "name", "total", "used", "main"}]               bytes. "main": the machine lives on it. Also, when known:
+                    "disk" (id of the physical disk), "kind" (ssd|disk|stick), "hw" (model), "label" (name given by the owner), "pool" and "free"
+                    (volumes that share one place), "copy" (Time Machine), "file" (this disk is kept in a file of another one)
     runs()       -> [(piece id, start, stop or None, failed)]                 runs of tasks seen since the last call
 
 An item is a plain dict. Only id, g (kind) and n (name) are required:

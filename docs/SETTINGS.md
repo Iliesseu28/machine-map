@@ -11,6 +11,7 @@ Everything is in `~/.machine-map` (another folder: `--dir`, or the variable `MAC
 | `connectors/` | you or your AI | your own sources |
 | `views.json` | the page | the projects made with "New project", top left |
 | `history.db`, `sizes.json` | the program | the past, and the last measure of the disk |
+| `disks.json`, `outside.json` | the program | the disks seen lately, and what the ones plugged in from outside hold |
 
 ## config.json
 
@@ -23,10 +24,12 @@ Everything is in `~/.machine-map` (another folder: `--dir`, or the variable `MAC
 | `icons` | `{}` | logo of a project or of a block: `{"Shop": "my-shop", "Shop/Emails": "lucide:mail"}` |
 | `hosts` | `[]` | other names under which the page may be opened: see [the protocol](PROTOCOL.md#opening-it-from-elsewhere) |
 | `bind` | `"127.0.0.1"` | leave it: the page is made to stay on the machine |
-| `walk` | `[]` | more folders to measure, for example an external disk |
+| `walk` | `[]` | more folders to measure as part of the machine. Not needed for a disk plugged in from outside: it is found alone |
 | `skip` | `[]` | folders never opened by the measure of the disk |
 | `protected_folders` | `false` | macOS: also measure Documents, Photos... The system will ask for permission |
-| `disk_walk` | `true` | `false`: no daily measure of the disk |
+| `disk_walk` | `true` | `false`: no daily measure of the disks |
+| `disk_names` | `{}` | your name for a disk: see below |
+| `other_disks` | `true` | `false`: ignores the disks plugged in from outside |
 | `docker` | found by itself | `{"command": "podman"}`, or `false` |
 | `n8n` | none | see below |
 | `databases` | found by itself | pg_cron jobs in the PostgreSQL containers; `{"users": ["postgres"]}`, or `false` |
@@ -49,6 +52,24 @@ Otherwise, through its API. Put the key alone in a file that only you can read, 
 ```
 
 `"key_env": "N8N_API_KEY"` reads it from the environment instead, which suits commands run by hand: a program started by the system does not see the variables of your terminal.
+
+## Disks plugged in from outside
+
+Found alone, on every system. A disk is recognised by its model and its number, whatever the socket or the letter it gets. It is measured when it is first plugged in, then once a day while it is there. Two months after it was last seen, it leaves the page.
+
+`disk_names` gives your own name to a disk. The key is its model, or the name or path of one of its volumes, as `check` and the map show them:
+
+```json
+{"disk_names": {"Pocket SSD 1TB": "Work SSD", "Backups": "The big disk"}}
+```
+
+The volumes and their first folders take rules like everything else, with `x:Volume` and `x:Volume/Folder`:
+
+```json
+{"match": "x:Backups/Phones", "n": "Phones of the family", "r": "Copied every Sunday.", "icon": "lucide:smartphone"}
+```
+
+An alert comes when such a disk is over 95 % full, except for a USB stick or a disk that only holds Time Machine copies.
 
 ## rules.json
 

@@ -15,6 +15,7 @@ What goes between the program and the page. Useful to write a connector, another
 | `/api/replay`, `/api/replay?day=2026-01-31` | the days available, then one day minute by minute |
 | `/api/inside?id=ID` | what runs in a piece: `[[name, MB, % of the machine]]` |
 | `/api/disk` | biggest files, duplicates, space to have back, kinds and ages |
+| `/api/disk?id=ID` | one of the disks plugged in from outside: `{"vols": [{"n", "i", "mb", "path", "k": [{"n", "r", "i", "mb", "k": [[name, MB]]}]}]}` |
 | `/icon/FILE` | a logo |
 | `/api/machines` | what the chooser at the top left shows |
 | `/api/views` (POST) | saves the projects made on the page: the only thing that can be written |
@@ -25,10 +26,11 @@ All of them exist under `/m/<machine>/` too, where `self` is this machine.
 
 | Event | Content |
 |---|---|
-| `state` | first event: `v`, `name`, `os`, `lang`, `pieces`, `measures`, `machine`, `summary`, `alerts`, `icons`, `sources`, `count`, `log`, `routine`, `groups` |
+| `state` | first event: `v`, `name`, `os`, `lang`, `pieces`, `measures`, `machine`, `summary`, `alerts`, `icons`, `sources`, `count`, `log`, `routine`, `groups`, `disks` |
 | `pieces` | `{"new": [piece], "gone": [id], "icons", "count"}` |
 | `measures` | `{"m": {id: [MB of memory, % of the processor] or null}, "machine"}`, every 2 seconds while a page is open, every 30 otherwise |
-| `summary` | `r`: usual use by key, `st`: MB on the disk by piece, `inside`, `grow`, `since` |
+| `summary` | `r`: usual use by key, `st`: MB on the disk by piece, `inside`, `grow`, `since`, `on`: MB by piece for each disk when the machine has several inside |
+| `disks` | a list: `id`, `n`, `hw`, `i`, `main`, `on` (plugged in), `seen`, `total`, `used` (MB), `at` (last measure), `parts`: `[[name, MB, icon, volume]]` |
 | `alerts` | `a`: list, `top`: the five that work the most, `disk`: free space and pace |
 | `event` | one fact: `{"t", "id", "who", "x", "tone"}` |
 | `sources` | who answers and who is silent |

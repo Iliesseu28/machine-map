@@ -2,6 +2,7 @@
 
 Works without root; root adds the size of protected folders, everybody's cron tables and the exact runs of cron tasks."""
 import glob
+import hashlib
 import json
 import os
 import re
@@ -55,7 +56,7 @@ class System:
 
     def __init__(self):
         self.cores = os.cpu_count() or 1
-        self.last, self.times, self.cpu, self.timed = {}, None, 0, {}
+        self.last, self.times, self.cpu, self.timed, self.devices = {}, None, 0, {}, {}
         self.commands, self.cursor, self.open, self.jobs = {}, None, {}, []
         self.root = hasattr(os, "geteuid") and os.geteuid() == 0
         rel = read("/etc/os-release")
@@ -89,12 +90,39 @@ class System:
                 pass
         return ""
 
+    def device(self, dev):
+        """The physical disk behind a partition, an encrypted volume... -> {"disk", "kind", "hw", "label"}"""
+        n = os.path.basename(os.path.realpath(dev))
+        if n in self.devices:
+            return self.devices[n]
+        up = n
+        for _ in range(8):
+            base = f"/sys/class/block/{up}"
+            below = sorted(os.listdir(base + "/slaves")) if os.path.isdir(base + "/slaves") else []
+            if below:
+                up = below[0]
+            elif os.path.exists(base + "/partition"):
+                up = os.path.basename(os.path.dirname(os.path.realpath(base)))
+            else:
+                break
+        at = f"/sys/class/block/{up}"
+        if not os.path.isdir(at):
+            return {}
+        x = lambda f: read(f"{at}/{f}").strip()
+        usb = "/usb" in os.path.realpath(at)
+        kind = "stick" if x("removable") == "1" or up.startswith("mmcblk") and x("device/type") == "SD" else "disk" if x("queue/rotational") == "1" else "ssd"
+        hw = " ".join(y for y in (x("device/vendor"), x("device/model")) if y and y not in ("ATA", "0x1af4"))
+        serial = x("device/serial") or x("device/wwid") or x("wwid") or x("device/vpd_pg80")
+        label = next((l.replace("\\x20", " ") for l in (os.listdir("/dev/disk/by-label") if os.path.isdir("/dev/disk/by-label") else []) if os.path.basename(os.path.realpath("/dev/disk/by-label/" + l)) == n), "")
+        r = self.devices[n] = {"disk": hashlib.sha1(f"{hw}|{serial or up}".encode("utf8", "replace")).hexdigest()[:10], "kind": kind, "hw": hw, "outside": usb, "label": label}
+        return r
+
     def drives(self):
         r, seen = [], set()
         for x in read("/proc/self/mounts").splitlines():
             dev, path, fs = x.split()[:3]
             path = path.replace("\\040", " ")
-            if not (dev.startswith("/dev/") or fs in ("zfs", "btrfs")) or "/loop" in dev or fs in ("squashfs", "iso9660") or dev in seen or path.startswith(("/snap", "/var/lib/docker", "/run/")):
+            if not (dev.startswith("/dev/") or fs in ("zfs", "btrfs")) or "/loop" in dev or fs in ("squashfs", "iso9660") or dev in seen or (path.startswith(("/snap", "/var/lib/docker", "/run/")) and not path.startswith("/run/media/")):
                 if not (path == "/" and "/" not in {d["path"] for d in r}):
                     continue
             try:
@@ -105,7 +133,12 @@ class System:
             total, free = s.f_blocks * s.f_frsize, s.f_bavail * s.f_frsize
             if total > 3e8:
                 behind = self.file_behind(dev) if dev.startswith("/dev/") else ""       # counted once, by the disk that holds the file
-                r.append({"path": path, "name": path, "total": total, "used": total - free, "main": not path.startswith(("/mnt", "/media")) and not behind, "file": behind})
+                x = self.device(dev) if dev.startswith("/dev/") else {}
+                r.append({"path": path, "name": path, "total": total, "used": total - free, "main": not path.startswith(("/mnt", "/media", "/run/media")) and not behind, "file": behind} | x | {"label": path if path == "/" or not x.get("label") else x["label"]})
+        self.devices = {k: v for k, v in self.devices.items() if k in {os.path.basename(os.path.realpath(y)) for y in seen}}
+        whole = {d["disk"] for d in r if d["main"] and d.get("disk")}
+        for d in r:                     # a partition of the disk of the system stays with it, wherever it is mounted
+            d["main"] = d["main"] or (d.get("disk") in whole and not d["file"])
         return r
 
     # ---- fast
@@ -304,9 +337,6 @@ class System:
             pass
         items["sys:os"] = {"id": "sys:os", "g": "system", "n": f"{self.name}, the system itself", "s": "on", "app": "os", "look": self.name}
         items["sys:sessions"] = {"id": "sys:sessions", "g": "system", "n": "Open sessions", "s": "on", "app": "os", "look": "terminal ssh"}
-        for d in self.drives():
-            if not d["main"] and not d["file"]:
-                items["v:" + d["name"]] = {"id": "v:" + d["name"], "g": "folder", "n": f"Drive {d['name']}", "s": "on", "app": "drives", "holds_size": (d["used"], d["total"])}
         return list(items.values())
 
     def states(self, items):
