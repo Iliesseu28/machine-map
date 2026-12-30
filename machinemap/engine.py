@@ -321,10 +321,13 @@ class Engine:
         days = getattr(self, "days", {})
         st = dict(days[max(days)]) if days else {}
         extra = {i: round(v) for i, v in self.extra_sizes.items() if v >= 1}
-        if self.system.kind != "linux" and extra:       # Docker keeps its data in one big file, already counted
-            host = max((i for i in st if "docker" in i.lower()), key=lambda i: st[i], default=None)
-            if host:
-                st[host] = max(0, st[host] - sum(extra.values()))
+        inside = {i: v for i, v in extra.items() if i.startswith("d:docker-")} if self.system.kind != "linux" else {}
+        if inside:              # Docker keeps its data in one big file, already counted
+            host = max((i for i in st if any(w in i.lower() for w in ("docker", "colima", "orbstack"))), key=lambda i: st[i], default=None)
+            if host and st[host] >= sum(inside.values()):
+                st[host] -= sum(inside.values())
+            else:               # that file is on another disk: it takes nothing here
+                extra = {i: v for i, v in extra.items() if i not in inside}
         st |= {i: st.get(i, 0) + v for i, v in extra.items()}
         drives = self.system.drives()
         for d in drives:        # a disk inside a file: its folders are counted one by one, the file keeps what is left
