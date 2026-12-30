@@ -5,6 +5,7 @@ Keys: a piece id, "b:Project/Block", "p:Project", "*" the whole machine. The pea
 added minute by minute), separate peaks are never summed.
 """
 import collections
+import contextlib
 import datetime
 import json
 import sqlite3
@@ -61,7 +62,8 @@ class History:
 
     def close(self):
         with self.lock:
-            self.flush()
+            with contextlib.suppress(sqlite3.OperationalError):     # `check` closes while the program at work is writing: its own minute is not worth an error
+                self.flush()
             self.db.close()
 
     # ---- measures, one call a minute
