@@ -1,6 +1,7 @@
 """Linux with systemd. Everything is measured through control groups, so what is shown adds up to the whole machine.
 
 Works without root; root adds the size of protected folders, everybody's cron tables and the exact runs of cron tasks."""
+import contextlib
 import glob
 import hashlib
 import json
@@ -90,11 +91,16 @@ class System:
                 pass
         return ""
 
-    def device(self, dev):
+    def device(self, dev, path="/"):
         """The physical disk behind a partition, an encrypted volume... -> {"disk", "kind", "hw", "label"}"""
         n = os.path.basename(os.path.realpath(dev))
         if n in self.devices:
             return self.devices[n]
+        key = n
+        if not os.path.exists("/sys/class/block/" + n):         # "/dev/root", said by some systems for the disk they started on
+            with contextlib.suppress(OSError):
+                s = os.stat(path).st_dev
+                n = os.path.basename(os.path.realpath(f"/sys/dev/block/{os.major(s)}:{os.minor(s)}"))
         up = n
         for _ in range(8):
             base = f"/sys/class/block/{up}"
@@ -114,7 +120,7 @@ class System:
         hw = " ".join(y for y in (x("device/vendor"), x("device/model")) if y and y not in ("ATA", "0x1af4"))
         serial = x("device/serial") or x("device/wwid") or x("wwid") or x("device/vpd_pg80")
         label = next((l.replace("\\x20", " ") for l in (os.listdir("/dev/disk/by-label") if os.path.isdir("/dev/disk/by-label") else []) if os.path.basename(os.path.realpath("/dev/disk/by-label/" + l)) == n), "")
-        r = self.devices[n] = {"disk": hashlib.sha1(f"{hw}|{serial or up}".encode("utf8", "replace")).hexdigest()[:10], "kind": kind, "hw": hw, "outside": usb, "label": label}
+        r = self.devices[key] = {"disk": hashlib.sha1(f"{hw}|{serial or up}".encode("utf8", "replace")).hexdigest()[:10], "kind": kind, "hw": hw, "outside": usb, "label": label}
         return r
 
     def drives(self):
@@ -133,7 +139,7 @@ class System:
             total, free = s.f_blocks * s.f_frsize, s.f_bavail * s.f_frsize
             if total > 3e8:
                 behind = self.file_behind(dev) if dev.startswith("/dev/") else ""       # counted once, by the disk that holds the file
-                x = self.device(dev) if dev.startswith("/dev/") else {}
+                x = self.device(dev, path) if dev.startswith("/dev/") else {}
                 r.append({"path": path, "name": path, "total": total, "used": total - free, "main": not path.startswith(("/mnt", "/media", "/run/media")) and not behind, "file": behind} | x | {"label": path if path == "/" or not x.get("label") else x["label"]})
         self.devices = {k: v for k, v in self.devices.items() if k in {os.path.basename(os.path.realpath(y)) for y in seen}}
         whole = {d["disk"] for d in r if d["main"] and d.get("disk")}

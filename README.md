@@ -42,6 +42,8 @@ On Windows, write `python` instead of `python3`. On a Linux server, run it as ro
 | **Night** | Which planned tasks ran while you slept, and how long did they take? |
 | **Alerts** | What is broken or about to be, why, and what to do |
 
+![The home page: one bar per disk, the USB stick that was unplugged stays in grey](docs/images/home.png)
+![Every disk at its true size, with what it holds and what is free](docs/images/disks.png)
 ![The biggest files, coloured by kind](docs/images/files.png)
 ![The replay of a day: the moment when the AI took half of the processor](docs/images/replay.png)
 

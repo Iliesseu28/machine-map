@@ -37,7 +37,7 @@ def footprint(pid):
 
 def diskutil(*what):
     try:
-        return plistlib.loads(subprocess.run(["diskutil", *what[:-1], "-plist", *what[-1:]] if len(what) > 1 and what[0] == "info" else ["diskutil", *what, "-plist"], capture_output=True, timeout=30, check=False).stdout)
+        return plistlib.loads(subprocess.run(["diskutil", *what, "-plist"] if what[0] == "apfs" else ["diskutil", what[0], "-plist", *what[1:]], capture_output=True, timeout=30, check=False).stdout)
     except Exception:                   # an unreadable disk: shown without its model
         return {}
 
@@ -103,9 +103,11 @@ class System:
         part = (v.get("APFSPhysicalStores") or [{}])[0].get("APFSPhysicalStore") or v.get("DeviceIdentifier") or os.path.basename(dev)
         whole = re.match(r"(disk\d+|.*)", part)[1]
         if whole not in self.wholes:
-            w, p = diskutil("info", whole), diskutil("info", part)
+            w = diskutil("info", whole)
+            parts = next(iter(diskutil("list", whole).get("AllDisksAndPartitions", [])), {}).get("Partitions", [])
+            mark = next((p.get("DiskUUID") or p.get("VolumeUUID") for p in parts if p.get("DiskUUID") or p.get("VolumeUUID")), "")       # always the first one, mounted or not
             hw = re.sub(r" Media$", "", w.get("IORegistryEntryName") or w.get("MediaName") or "").strip()
-            self.wholes[whole] = {"disk": hashlib.sha1(f"{hw}|{w.get('TotalSize')}|{p.get('DiskUUID') or p.get('VolumeUUID')}".encode()).hexdigest()[:10], "hw": hw,
+            self.wholes[whole] = {"disk": hashlib.sha1((f"{hw}|{w.get('TotalSize')}|{mark}" if w else whole).encode()).hexdigest()[:10], "hw": hw,
                                   "kind": "stick" if w.get("RemovableMedia") else "ssd" if w.get("SolidState") else "disk"}
         return self.wholes[whole] | {"label": v.get("VolumeName") or "", "pool": v.get("APFSContainerReference") or dev, "copy": "Backup" in self.roles.get(v.get("DeviceIdentifier"), [])}
 

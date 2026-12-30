@@ -7,9 +7,11 @@ A system gives its volumes (see systems/__init__.py), with the physical disk eac
 Two files in the settings folder: disks.json (written by the engine: every disk seen lately, so that an unplugged one stays on the page with what it held)
 and outside.json (written by `machinemap sizes`: the folders of the other disks). Read only as well: nothing is ever written on a disk.
 """
+import hashlib
 import json
 import os
 import re
+import shutil
 import time
 
 from . import walk
@@ -40,7 +42,7 @@ def group(drives):
     for d in drives:
         if d.get("file"):               # a disk kept in a file of another one: the other one counts it
             continue
-        k = d.get("disk") or "vol:" + d["path"]
+        k = d.get("disk") or hashlib.sha1(d["path"].encode("utf8", "replace")).hexdigest()[:10]
         o = r.setdefault(k, {"id": k, "kind": d.get("kind") or "disk", "hw": d.get("hw") or "", "main": False, "vols": [], "pools": {}})
         o["main"] |= bool(d["main"])
         p = o["pools"].setdefault(d.get("pool") or d["path"], [0, 0])     # a volume with a limit of its own says less than its disk: the largest answer is the right one
@@ -49,6 +51,10 @@ def group(drives):
     for o in r.values():
         p = o.pop("pools").values()
         o["total"], o["used"] = sum(x[0] for x in p), sum(x[0] - x[1] for x in p)
+        names = [v["n"] for v in o["vols"]]
+        for v in o["vols"]:             # two volumes of the same name: told apart, since a name is what a volume is known by (its letter can change)
+            if names.count(v["n"]) > 1:
+                v["n"] += f" ({v['path']})"
     return sorted(r.values(), key=lambda o: (not o["main"], {"ssd": 0, "disk": 1, "stick": 2}[o["kind"]], -o["total"]))
 
 
@@ -62,12 +68,38 @@ def read(folder, name):
 
 def write(folder, name, data):
     f = os.path.join(folder, name)
-    with open(f + ".tmp", "w", encoding="utf8") as h:
+    tmp = f"{f}.{os.getpid()}.tmp"      # the engine and a measure asked by hand may write at the same moment
+    with open(tmp, "w", encoding="utf8") as h:
         json.dump(data, h, ensure_ascii=False)
-    os.replace(f + ".tmp", f)
+    for i in range(6):
+        try:
+            return os.replace(tmp, f)
+        except PermissionError:         # Windows, while someone reads it
+            if i == 5:
+                raise
+            time.sleep(.2)
 
 
 # ---- measure
+
+def base(p):
+    """The name of a folder, always writable: old disks hold names that are not valid text."""
+    return os.path.basename(p).encode("utf8", "replace").decode()
+
+
+def room(v):
+    """The size of a volume, None when it is not there. An unplugged disk leaves an empty folder, which has the size of another one."""
+    try:
+        os.scandir(v["path"]).close()
+    except PermissionError:
+        pass
+    except OSError:
+        return None
+    try:
+        return shutil.disk_usage(v["path"]).total
+    except OSError:
+        return None
+
 
 def volume(system, v, skip=(), gentle=False):
     """One volume -> ([[folder, MB, [[folder inside, MB]]]] the biggest first, MB read in all). What could not be read is left to the page to say."""
@@ -87,29 +119,35 @@ def volume(system, v, skip=(), gentle=False):
         if len(r) >= 30 or mb(p) < least:
             break
         if not HIDDEN.match(os.path.basename(p)):
-            r.append([os.path.basename(p), round(mb(p)), [[os.path.basename(k), round(mb(k))] for k in sorted(kids.get(p, ()), key=mb, reverse=True)[:14] if mb(k) >= max(1, mb(p) * .01)]])
+            r.append([base(p), round(mb(p)), [[base(k), round(mb(k))] for k in sorted(kids.get(p, ()), key=mb, reverse=True)[:14] if mb(k) >= max(1, mb(p) * .01)]])
     return r, round(total)
 
 
 def due(folder, disks, now):
-    """The disks plugged in now, that nobody measured for a day."""
+    """The disks plugged in now, that nobody measured for a day, or that show a volume nobody measured."""
     at = read(folder, "outside.json")
-    return [d["id"] for d in disks if not d["main"] and now - at.get(d["id"], {}).get("at", 0) > AGAIN]
+    return [d["id"] for d in disks if not d["main"] and (now - at.get(d["id"], {}).get("at", 0) > AGAIN or {v["n"] for v in d["vols"]} - {v["n"] for v in at[d["id"]]["vols"]})]
 
 
 def measure(system, drives, folder, skip=(), only=None, say=lambda *a: None):
     """Measures the other disks and writes outside.json, disk after disk: a slow one never holds back what is already known."""
+    gone = []
     for d in group(drives):
         if d["main"] or (only is not None and d["id"] not in only):
             continue
-        vols = []
+        vols, before = [], [room(v) for v in d["vols"]]
         for v in d["vols"]:
             k, mb = volume(system, v, skip, d["kind"] != "ssd")
             vols.append({"n": v["n"], "path": v["path"], "k": k, "mb": mb})
+        if None in before or [room(v) for v in d["vols"]] != before:       # unplugged on the way: what was known of it is better than half a measure
+            gone.append(d["hw"] or d["id"])
+            continue
         data = read(folder, "outside.json")
         data[d["id"]] = {"at": int(time.time()), "vols": vols}
         write(folder, "outside.json", {k: v for k, v in data.items() if v["at"] > time.time() - FORGET})
         say(d)
+    if gone:
+        raise OSError("unplugged while it was measured: " + ", ".join(gone))
 
 
 # ---- what the page shows
@@ -159,9 +197,9 @@ class Disks:
     def tree(self, d):
         """[{"n", "r", "i", "mb", "path", "k": [{"n", "r", "i", "mb", "k": [[name, MB]]}]}]: the volumes of one of the other disks"""
         t, r = self.t, []
-        got = {v["path"]: v for v in read(self.dir, "outside.json").get(d["id"], {}).get("vols", [])}
+        got = {v["n"]: v for v in read(self.dir, "outside.json").get(d["id"], {}).get("vols", [])}
         for v in d["vols"]:
-            m, used = got.get(v["path"]), v["used"] / 1e6
+            m, used = got.get(v["n"]), v["used"] / 1e6
             q = self.rule("x:" + v["n"], v["n"], v["path"])
             if q["i"] == "i-folder":
                 q["i"] = "i-" + ICON[d["kind"]]

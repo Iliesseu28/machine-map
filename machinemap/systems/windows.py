@@ -67,8 +67,8 @@ def device(letter):
         return {}
     try:
         def ask(code, data=b""):
-            b, n = ctypes.create_string_buffer(2048), w.DWORD()
-            ok = K32.DeviceIoControl(ctypes.c_void_p(h), code, data or None, len(data), b, 2048, ctypes.byref(n), None)
+            b, n = ctypes.create_string_buffer(32768), w.DWORD()
+            ok = K32.DeviceIoControl(ctypes.c_void_p(h), code, data or None, len(data), b, 32768, ctypes.byref(n), None)
             return b.raw[:n.value] if ok else b""
         number, what, seek = ask(0x2D1080), ask(0x2D1400, bytes(12)), ask(0x2D1400, struct.pack("<III", 7, 0, 0))
         if len(what) < 32:
@@ -79,7 +79,9 @@ def device(letter):
         hw = " ".join(x for x in (maker.rstrip(", "), model) if x)
         outside = bus in (4, 7, 12, 13)                 # FireWire, USB, SD and MMC cards
         kind = "stick" if removable or bus in (12, 13) else "ssd" if bus == 17 or (len(seek) >= 9 and not seek[8]) else "disk"
-        name = f"{hw}|{serial}" if serial.strip("0 _.") else f"{hw}|{struct.unpack('<3I', number)[1] if len(number) == 12 else letter}"
+        table = ask(0x70050)                            # the mark written on the disk itself: some USB boxes all have the same serial number
+        mark = table[8:24].hex() if table[:1] == b"\1" else table[8:12].hex()
+        name = f"{hw}|{serial}|{mark}" if mark.strip("0") or serial.strip("0 _.") else f"{hw}|{struct.unpack('<3I', number)[1] if len(number) == 12 else letter}"
         return {"disk": hashlib.sha1(name.encode()).hexdigest()[:10], "kind": kind, "hw": hw, "outside": outside}
     finally:
         K32.CloseHandle(ctypes.c_void_p(h))
@@ -250,6 +252,7 @@ class System:
     kind, name = "windows", "Windows"
 
     def __init__(self):
+        K32.SetErrorMode(1)             # an empty card reader never opens a window
         self.letters, self.cores, self.devices = drive_letters(), os.cpu_count() or 1, {}
         self.paths, self.cmds = {}, {}      # (pid, birth) -> path, words
         self.last, self.times, self.owner, self.services = {}, None, {}, {}

@@ -149,6 +149,47 @@ class Disks(unittest.TestCase):
             self.assertEqual(t["k"][0]["k"][0][0], "2026")
             self.assertEqual(disks.due(d, disks.group(drives), time.time()), [])
 
+    def test_what_goes_wrong_with_a_disk(self):
+        with tempfile.TemporaryDirectory() as d:
+            v = os.path.join(d, "disk")
+            os.makedirs(os.path.join(v, "Films"))
+            with open(os.path.join(v, "Films", "a.mkv"), "wb") as h:
+                h.write(b"x" * 9_000_000)
+            kind = {"nt": "windows", "posix": "macos" if sys.platform == "darwin" else "linux"}[os.name]
+            drives = [self.volume("X", "x", 1, .009, .991, path=v)]
+            disks.measure(kind, drives, d)
+            before = disks.read(d, "outside.json")
+            # unplugged on the way: what was known stays
+            drives[0]["path"] = v + "-gone"
+            self.assertRaises(OSError, disks.measure, kind, drives, d)
+            self.assertEqual(disks.read(d, "outside.json"), before)
+            # the same disk behind another letter is still known, a new volume asks for a measure
+            self.assertEqual(disks.due(d, disks.group(drives), time.time()), [])
+            self.assertEqual(disks.due(d, disks.group([*drives, self.volume("Y", "x", 1, .1, .9)]), time.time()), ["x"])
+            # two volumes of the same name are two volumes, and a name that is not valid text can be written
+            twins = disks.group([self.volume("Backup", "x", 1, .1, .9, path="/a"), self.volume("Backup", "x", 1, .1, .9, path="/b")])[0]["vols"]
+            self.assertEqual(len({x["n"] for x in twins}), 2)
+            disks.write(d, "t.json", [disks.base("/x/\udce9t\udce9")])
+
+    def test_a_disk_that_fails_does_not_hold_the_others(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "config.json"), "w", encoding="utf8") as f:
+                json.dump({"docker": False, "n8n": False, "databases": False}, f)
+            s, asked = demo.System(), []
+            e = Engine(cfg.load(d), s, Translator("en"))
+            e.size_state["at"] = time.time()
+
+            def command(*what):
+                asked.append(what[1])
+                if what[1] == "demo-ssd":
+                    raise OSError("bad")
+                return True
+            e.sizes_command = command
+            e.walk_disk()
+            e.walk_disk()
+            self.assertEqual(asked, ["demo-ssd", "demo-disk", "demo-disk"])
+            e.history.close()
+
     def test_two_disks_inside(self):
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, "config.json"), "w", encoding="utf8") as f:

@@ -18,7 +18,7 @@ def look(e, now):
         a.append({"key": key, "s": s, "t": title, "d": why, "f": do, "id": pid})
     main = [d for d in e.system.drives() if d["main"]]
     free, total = sum(d["total"] - d["used"] for d in main) / 1e9, sum(d["total"] for d in main) / 1e9
-    lost = slope(e.history.disk(now, free))
+    lost = slope(e.history.disk(now, free, total))
     days = round(free / lost) if lost and lost > .2 else None
     disk = {"free": round(free), "total": round(total), "perday": None if lost is None else round(lost, 1), "days": days}
     for d in main:

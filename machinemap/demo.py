@@ -213,7 +213,7 @@ def fill(e, system):
         val["*"] = (m["cpu"] / 100 * CORES, m["ram"], 0, 0)
         e.history.add(t, val, m["cpu"], m["ram"], system.free(t), proj)
     for d in range(7, 0, -1):
-        e.history.disk(now - d * 86400, system.free(now - d * 86400))
+        e.history.disk(now - d * 86400, system.free(now - d * 86400), DISK)
     for a, z, i, _ in system.agenda:
         if z < now:
             e.history.run(ident(THINGS[i]), a, z, int(THINGS[i][2] == "Check of the backup" and now - 4 * 86400 < a < now - 3 * 86400))

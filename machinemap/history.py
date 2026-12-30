@@ -25,7 +25,7 @@ create table if not exists minutes(t integer primary key, cpu real, mem integer,
 create table if not exists runs(key text, start integer, stop integer, ko integer, primary key(key, start)) without rowid;
 create index if not exists runs_start on runs(start);
 create table if not exists days(key text, day text, n integer, longest integer, ko integer, primary key(key, day)) without rowid;
-create table if not exists disk(day text primary key, t integer, free real) without rowid;
+create table if not exists disk(day text primary key, t integer, free real, total integer) without rowid;
 create table if not exists alerts(key text, start integer, stop integer, tone text, title text, primary key(key, start)) without rowid;
 create table if not exists meta(k text primary key, v text) without rowid;
 """
@@ -55,6 +55,8 @@ class History:
         self.lock = threading.RLock()
         self.db = sqlite3.connect(path, timeout=10, check_same_thread=False)
         self.db.executescript("pragma journal_mode=wal; pragma synchronous=normal;" + SCHEMA)
+        if "total" not in [c[1] for c in self.db.execute("pragma table_info(disk)")]:
+            self.db.execute("alter table disk add column total integer")
         self.hour, self.sums, self.flushed, self.cleaned = None, {}, 0.0, ""
 
     def close(self):
@@ -113,13 +115,13 @@ class History:
             h = self.db.execute("select h, peak, avg from hours where key = ? and h >= ? order by h", (key, midnight(DAYS - 1))).fetchall()
         return {"start": midnight(DAYS - 1), "h": [[a, round(b, 2), round(c, 3)] for a, b, c in h]}
 
-    def disk(self, t, free):
-        """Keeps the free space of each day. -> [(epoch, GB free)] over the last 8 days."""
+    def disk(self, t, free, total=None):
+        """Keeps the free space of each day. -> [(epoch, GB free)] over the last 8 days, for disks of the same total size."""
         with self.lock:
-            self.db.execute("insert or replace into disk values(?,?,?)", (day_of(t), int(t), round(free, 2)))
+            self.db.execute("insert or replace into disk(day, t, free, total) values(?,?,?,?)", (day_of(t), int(t), round(free, 2), total and round(total)))
             self.db.execute("delete from disk where day < ?", (day_of(midnight(KEEP)),))
             self.db.commit()
-            return self.db.execute("select t, free from disk where t >= ? order by t", (t - 8 * 86400,)).fetchall()
+            return self.db.execute("select t, free from disk where t >= ? and total is ? order by t", (t - 8 * 86400, total and round(total))).fetchall()
 
     # ---- alerts: opened when seen, closed when gone
 

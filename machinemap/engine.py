@@ -42,6 +42,7 @@ class Engine:
             self.fault("rules", ValueError(self.placer.rules.error))
         self.size_state = {"at": 0, "denied": 0, "asks": []}
         self.disks, self.plugged = disks.Disks(self.dir, system, t, config.get("disk_names"), self.placer.rules), []
+        self.failed = {}
 
     # ---- pages
 
@@ -410,17 +411,26 @@ class Engine:
         """Once a day, in a separate process of low priority. A disk that was just plugged in does not wait for its turn."""
         if self.c.get("disk_walk") is False:
             return
-        if time.time() - self.size_state["at"] >= 20 * 3600:
-            self.measure_apart("--main")
+        if time.time() - self.size_state["at"] >= 20 * 3600 and self.measure_apart("--main"):
             self.source("system", self.inventory)
         for i in disks.due(self.dir, disks.group(self.system.drives()), time.time()) if self.c.get("other_disks") is not False else []:
-            self.measure_apart("--others", i)
-            self.source("disks", self.look_at_disks)
+            if self.measure_apart("--others", i):
+                self.source("disks", self.look_at_disks)
 
     def measure_apart(self, *what):
+        """One measure, on its own: a disk that fails never holds back the next one, and is tried again two hours later. -> True when it went well"""
+        if time.time() - self.failed.get(what, 0) < 7200:
+            return False
+        self.failed[what] = time.time()
+        if self.source("disk walk", self.sizes_command, *what):
+            del self.failed[what]
+        return what not in self.failed
+
+    def sizes_command(self, *what):
         p = subprocess.run([sys.executable, "-m", "machinemap", "sizes", *what, "--dir", self.dir], cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), capture_output=True, text=True, timeout=5 * 3600, check=False, **HIDDEN)
         if p.returncode:
             raise OSError(p.stderr.strip()[-200:])
+        return True
 
     # ---- questions of the page
 
