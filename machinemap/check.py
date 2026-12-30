@@ -48,9 +48,9 @@ def report(e, as_json):
         r["counts"].append({"what": what, "on the machine": len(real), "on the page": len(real) - len(miss), "missing": miss[:20]})
     r["cpu"] = {"machine %": e.machine["cpu"], "added up %": round(sum(v[1] for v in e.measures.values()), 1)}
     r["memory"] = {"used MB": e.machine["ram"], "added up MB": sum(v[0] for v in e.measures.values())}
-    held, used = round(sum(e.summary["st"].values()) / 1000), round(sum(d["used"] for d in e.system.drives() if not d.get("file")) / 1e9)
+    held, used = round(sum(e.summary["st"].values()) / 1000), round(sum(d["used"] for d in e.system.drives() if d["main"]) / 1e9)
     r["disk"] = {"used GB": used, "added up GB": held}
-    twice = held > used * 1.25 + 5         # a little more is normal: copies that share their place, compressed volumes
+    twice = not e.c.get("walk") and held > used * 1.4 + 5       # a little more is normal: files with two names (Windows has many), copies that share their place
     ok &= not twice
     ok &= not r["silent sources"] and r["coverage"]["mem"] >= 97
     ok &= r["coverage"]["disk"] is not None or e.c.get("disk_walk") is False

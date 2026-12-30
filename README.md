@@ -82,6 +82,7 @@ What could not be read is shown as "Not measured", never hidden. On macOS, the f
 - History starts the day you install it: 40 days by the hour, 8 days by the minute.
 - Languages: English and French. Another one is a single file, [like this one](machinemap/lang/fr.json).
 - On Linux, `check` relies on systemd.
+- On Windows, a file that has two names (the system uses this for its own files) is counted under both: the sum can be a little above what is really used.
 
 ## More
 
